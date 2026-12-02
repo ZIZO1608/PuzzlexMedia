@@ -73,7 +73,8 @@ document.addEventListener('DOMContentLoaded', function initShater() {
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode: this page only */ } };
 
   // the mark: a lime puzzle piece with the brand's four-point star
-  const STAR = '<path d="M50 18c3 18 14 29 32 32-18 3-29 14-32 32-3-18-14-29-32-32 18-3 29-14 32-32z"/>';
+  // the star from the client's logo (source-files/client/Assets/LOGO-04.svg: the star inside the X), at the piece's centre
+  const STAR = '<path d="M215.23,166.14c-2.47,1.37-5.84,3.29-9.41,6.12-1.83,1.37-4.2,3.47-7.58,6.85-.18.18-.27.27-.46.46-5.94,6.03-11.05,12.6-15.43,19.82-2.28-4.02-5.66-9.04-10.23-14.34-1.46-1.74-3.11-3.47-4.93-5.21-.18-.27-.46-.46-.73-.73-6.39-5.94-12.69-10.05-17.72-12.88,2.65-1.28,6.21-3.38,10.05-6.3,1.64-1.28,4.2-3.38,7.67-6.94.27-.27.55-.55.73-.82,1.55-1.64,3.01-3.29,4.38-5.02,4.38-5.21,7.94-10.41,10.5-14.43,3.1,5.11,7.49,11.23,13.42,17.44.73.73,1.37,1.46,2.1,2.1l.55.55c6.12,5.94,12.15,10.32,17.08,13.33Z" transform="translate(50 50) scale(.9624) translate(-181.985 -166.055)"/>';
   const PIECE = jigsawD({ t: 1, r: 1, b: 0, l: 0 }, 100, 100);
   const PAD = Math.ceil(100 * TAB_DEPTH + 4);
   const VB = `-6 ${-PAD - 6} ${112 + PAD} ${112 + PAD}`;

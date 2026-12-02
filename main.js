@@ -94,15 +94,16 @@ function accentLine(ctx, text, x, y) {
   ctx.fillText(text, x, y);
 }
 
-/* ---------- hero artwork (what the finished puzzle shows) ---------- */function sparkle(ctx, cx, cy, r) {
-  const k = r * 0.14;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - r);
-  ctx.quadraticCurveTo(cx + k, cy - k, cx + r, cy);
-  ctx.quadraticCurveTo(cx + k, cy + k, cx, cy + r);
-  ctx.quadraticCurveTo(cx - k, cy + k, cx - r, cy);
-  ctx.quadraticCurveTo(cx - k, cy - k, cx, cy - r);
-  ctx.fill();
+/* ---------- hero artwork (what the finished puzzle shows) ---------- */
+// the four-point star from the client's logo (source-files/client/Assets/LOGO-04.svg: the star inside the X), never redrawn
+const BRAND_STAR = new Path2D('M215.23,166.14c-2.47,1.37-5.84,3.29-9.41,6.12-1.83,1.37-4.2,3.47-7.58,6.85-.18.18-.27.27-.46.46-5.94,6.03-11.05,12.6-15.43,19.82-2.28-4.02-5.66-9.04-10.23-14.34-1.46-1.74-3.11-3.47-4.93-5.21-.18-.27-.46-.46-.73-.73-6.39-5.94-12.69-10.05-17.72-12.88,2.65-1.28,6.21-3.38,10.05-6.3,1.64-1.28,4.2-3.38,7.67-6.94.27-.27.55-.55.73-.82,1.55-1.64,3.01-3.29,4.38-5.02,4.38-5.21,7.94-10.41,10.5-14.43,3.1,5.11,7.49,11.23,13.42,17.44.73.73,1.37,1.46,2.1,2.1l.55.55c6.12,5.94,12.15,10.32,17.08,13.33Z');
+const STAR_CX = 181.985, STAR_CY = 166.055, STAR_R = 33.3; // its centre and half its height in that file
+function sparkle(ctx, cx, cy, r) {
+  const k = r / STAR_R;
+  ctx.save();
+  ctx.setTransform(ctx.getTransform().translate(cx, cy).scale(k, k).translate(-STAR_CX, -STAR_CY));
+  ctx.fill(BRAND_STAR);
+  ctx.restore();
 }
 
 function fitSize(ctx, lines, weight, size, family, maxW) {
