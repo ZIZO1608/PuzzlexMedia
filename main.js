@@ -170,7 +170,8 @@ const inkBottom = (ctx, text, y) => y + ctx.measureText(text).actualBoundingBoxD
 // the y for the next line (current font) so its highest mark (the hamza on أ, a lam's top) clears `bottom` by `gap`
 const clearOf = (ctx, text, bottom, gap) => bottom + gap + ctx.measureText(text).actualBoundingBoxAscent;
 
-function drawArt(ctx, W, H, mobile) {
+// cell: { pw, ph, ox, oy } — the puzzle's pieces, so the faint grid runs exactly along their edges
+function drawArt(ctx, W, H, mobile, cell = null) {
   const u = mobile ? W / 100 : H / 100;
 
   // background
@@ -186,9 +187,15 @@ function drawArt(ctx, W, H, mobile) {
   ctx.strokeStyle = PAL.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  const step = mobile ? W / 8 : W / 16;
-  for (let x = step; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-  for (let y = step; y < H; y += step) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  if (cell) {
+    // one line per piece edge (the art sits at ox, oy inside the board)
+    for (let x = Math.ceil(cell.ox / cell.pw) * cell.pw - cell.ox; x < W; x += cell.pw) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = Math.ceil(cell.oy / cell.ph) * cell.ph - cell.oy; y < H; y += cell.ph) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  } else {
+    const step = mobile ? W / 8 : W / 16;
+    for (let x = step; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = step; y < H; y += step) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  }
   ctx.stroke();
 
   const head = T(['نحن', 'القطعة الناقصة', 'في أحجيتك.'], ['We are', 'the missing piece', 'in your puzzle.']);
@@ -311,9 +318,8 @@ function build() {
   // a weak device or a visitor saving data gets a column fewer: larger pieces, on the same animation
   const net = navigator.connection;
   const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 || (net && net.saveData);
-  // few, large, plain rectangular pieces (each one is a canvas and a moving layer: ~160 of them made the first load
-  // heavy): 6 across on a laptop, 4 on a phone; the rows follow the screen's shape so each piece is near square.
-  // Only the missing piece keeps its jigsaw tabs (below), so the idea stays the same.
+  // few, large jigsaw pieces (each one is a canvas and a moving layer: ~160 of them made the first load heavy):
+  // 6 across on a laptop, 4 on a phone; the rows follow the screen's shape so each piece is near square
   const cols = mobile ? (weak ? 3 : 4) : (weak ? 5 : 6);
   const pw = Math.ceil(vw / cols);
   const rows = Math.max(3, Math.min(mobile ? 7 : 5, Math.round(vh / pw)));
@@ -336,16 +342,15 @@ function build() {
   mctx.scale(DPR, DPR);
   mctx.fillStyle = PAL.bg;
   mctx.fillRect(0, 0, W, H);
-  // carry the artwork's grid on under the top bar so the two areas meet without a seam
-  const step = mobile ? vw / 8 : vw / 16;
+  // carry the artwork's grid on under the top bar so the two areas meet without a seam: one line per piece edge
   mctx.strokeStyle = PAL.grid;
   mctx.lineWidth = 1;
   mctx.beginPath();
-  for (let x = ox % step; x < W; x += step) { mctx.moveTo(x, 0); mctx.lineTo(x, oy); }
-  for (let y = oy - step; y > 0; y -= step) { mctx.moveTo(0, y); mctx.lineTo(W, y); }
+  for (let x = pw; x < W; x += pw) { mctx.moveTo(x, 0); mctx.lineTo(x, oy); }
+  for (let y = ph; y < oy; y += ph) { mctx.moveTo(0, y); mctx.lineTo(W, y); }
   mctx.stroke();
   mctx.translate(ox, oy);
-  const layout = drawArt(mctx, vw, vh - topH, mobile);
+  const layout = drawArt(mctx, vw, vh - topH, mobile, { pw, ph, ox, oy });
   for (const pt of [layout.key, layout.cta, ...layout.chips]) { pt.x += ox; pt.y += oy; }
   // the same artwork without seams, laid over the pieces and wiped in behind the final light sweep
   boardEl.querySelector('.seamless')?.remove();
@@ -380,40 +385,37 @@ function build() {
       return ink / (((x1 - x0) * (y1 - y0)) / 4 || 1) > 0.006;
     };
   })();
-  // every edge is straight except the missing piece's: tabs out at the top and bottom, cut in on the sides, and those
-  // neighbours take the matching shape, so it still locks into its place. A side whose neighbour is blank stays
-  // straight (that neighbour isn't a piece); with no picture around it at all, it keeps its top and bottom tabs anyway
+  // every piece is a real jigsaw piece: each inner edge gets a tab on one side and the matching cut on the other
   const R = rng(11);
-  const hE = Array.from({ length: rows - 1 }, () => Array(cols).fill(0)); // bottom edge of (r, c)
-  const vE = Array.from({ length: rows }, () => Array(cols - 1).fill(0)); // right edge of (r, c)
-  const sides = [
-    [keyR > 0 && hasArt(keyR - 1, keyC), () => { hE[keyR - 1][keyC] = -1; }],
-    [keyR < rows - 1 && hasArt(keyR + 1, keyC), () => { hE[keyR][keyC] = 1; }],
-    [keyC > 0 && hasArt(keyR, keyC - 1), () => { vE[keyR][keyC - 1] = 1; }],
-    [keyC < cols - 1 && hasArt(keyR, keyC + 1), () => { vE[keyR][keyC] = -1; }],
-  ];
-  sides.forEach(([on, set]) => on && set());
-  if (!sides.some(([on]) => on)) { if (keyR > 0) hE[keyR - 1][keyC] = -1; if (keyR < rows - 1) hE[keyR][keyC] = 1; }
+  const hE = Array.from({ length: rows - 1 }, () => Array.from({ length: cols }, () => (R() > 0.5 ? 1 : -1))); // bottom edge of (r, c)
+  const vE = Array.from({ length: rows }, () => Array.from({ length: cols - 1 }, () => (R() > 0.5 ? 1 : -1))); // right edge of (r, c)
   const size = Math.min(pw, ph);
   const pad = Math.ceil(size * TAB_DEPTH + 4); // room for a tab
-  const flatPad = 18; // a straight piece only needs room for its shadow
 
-  // a piece where there is picture, the missing piece itself, and any neighbour it locks into
-  const isPiece = (r, c) => hasArt(r, c) || (r === keyR && c === keyC)
-    || (r > 0 && hE[r - 1][c] !== 0) || (r < rows - 1 && hE[r][c] !== 0) || (c > 0 && vE[r][c - 1] !== 0) || (c < cols - 1 && vE[r][c] !== 0);
-  const blanks = [];
+  // a cell with nothing of the picture on it gets a faint mark of the brand (a lime four-point star and a small one
+  // beside it), drawn into the picture itself, so no piece is a plain dark tile and the finished picture keeps them
+  mctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  mctx.fillStyle = 'rgba(215,255,0,.16)';
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if ((r === keyR && c === keyC) || hasArt(r, c)) continue;
+      const cx = (c + 0.5 + (R() - 0.5) * 0.3) * pw, cy = (r + 0.5 + (R() - 0.5) * 0.3) * ph;
+      sparkle(mctx, cx, cy, size * 0.13);
+      sparkle(mctx, cx + size * (R() > 0.5 ? 0.2 : -0.2), cy - size * 0.17, size * 0.05);
+    }
+  }
+  const blanks = []; // (every cell is a piece now)
 
   const pieces = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (!isPiece(r, c)) { blanks.push({ r, c }); continue; }
       const e = {
         t: r === 0 ? 0 : -hE[r - 1][c],
         b: r === rows - 1 ? 0 : hE[r][c],
         l: c === 0 ? 0 : -vE[r][c - 1],
         r: c === cols - 1 ? 0 : vE[r][c],
       };
-      const ppad = e.t || e.b || e.l || e.r ? pad : flatPad; // this piece's own margin
+      const ppad = pad; // room for its tabs and its shadow
       const cw = pw + ppad * 2, ch = ph + ppad * 2;
       const cv = document.createElement('canvas');
       cv.width = Math.round(cw * DPR);
