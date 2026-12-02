@@ -308,14 +308,16 @@ function build() {
   const vh = stage.clientHeight;
   if (vw < 50 || vh < 50) return false; // no real viewport yet (hidden tab): the resize handler builds once there is one
   const mobile = vw < 760 && vh > vw;
-  // a weak device or a visitor saving data gets roughly half the pieces: larger ones, on the same animation
+  // a weak device or a visitor saving data gets a column fewer: larger pieces, on the same animation
   const net = navigator.connection;
   const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 || (net && net.saveData);
-  // the board covers the whole screen: square pieces, enough of them to overhang every edge a little
-  const pw = Math.ceil((mobile ? Math.max(vw / 8, vh / 14) : Math.max(vw / 16, vh / 10)) * (weak ? 1.4 : 1));
-  const ph = pw;
-  const cols = Math.ceil(vw / pw);
-  const rows = Math.ceil(vh / ph);
+  // few, large, plain rectangular pieces (each one is a canvas and a moving layer: ~160 of them made the first load
+  // heavy): 6 across on a laptop, 4 on a phone; the rows follow the screen's shape so each piece is near square.
+  // Only the missing piece keeps its jigsaw tabs (below), so the idea stays the same.
+  const cols = mobile ? (weak ? 3 : 4) : (weak ? 5 : 6);
+  const pw = Math.ceil(vw / cols);
+  const rows = Math.max(3, Math.min(mobile ? 7 : 5, Math.round(vh / pw)));
+  const ph = Math.ceil(vh / rows);
   const W = pw * cols;
   const H = ph * rows;
   boardEl.style.width = W + 'px';
@@ -352,12 +354,21 @@ function build() {
   master.style.height = H + 'px';
   boardEl.insertBefore(master, boardEl.querySelector('.sheen'));
 
-  // random tab directions for interior edges
+  // the missing piece: the one carrying the heart of the X mark
+  const keyR = Math.min(rows - 1, Math.floor(layout.key.y / ph));
+  const keyC = Math.min(cols - 1, Math.floor(layout.key.x / pw));
+  // every edge is straight except the missing piece's: tabs out at the top and bottom, cut in on the sides, and its
+  // four neighbours take the matching shape, so it still locks into its place
   const R = rng(11);
-  const hE = Array.from({ length: rows - 1 }, () => Array.from({ length: cols }, () => (R() > 0.5 ? 1 : -1)));
-  const vE = Array.from({ length: rows }, () => Array.from({ length: cols - 1 }, () => (R() > 0.5 ? 1 : -1)));
+  const hE = Array.from({ length: rows - 1 }, () => Array(cols).fill(0)); // bottom edge of (r, c)
+  const vE = Array.from({ length: rows }, () => Array(cols - 1).fill(0)); // right edge of (r, c)
+  if (keyR > 0) hE[keyR - 1][keyC] = -1;
+  if (keyR < rows - 1) hE[keyR][keyC] = 1;
+  if (keyC > 0) vE[keyR][keyC - 1] = 1;
+  if (keyC < cols - 1) vE[keyR][keyC] = -1;
   const size = Math.min(pw, ph);
-  const pad = Math.ceil(size * TAB_DEPTH + 4);
+  const pad = Math.ceil(size * TAB_DEPTH + 4); // room for a tab
+  const flatPad = 18; // a straight piece only needs room for its shadow
 
   const pieces = [];
   for (let r = 0; r < rows; r++) {
@@ -368,7 +379,8 @@ function build() {
         l: c === 0 ? 0 : -vE[r][c - 1],
         r: c === cols - 1 ? 0 : vE[r][c],
       };
-      const cw = pw + pad * 2, ch = ph + pad * 2;
+      const ppad = e.t || e.b || e.l || e.r ? pad : flatPad; // this piece's own margin
+      const cw = pw + ppad * 2, ch = ph + ppad * 2;
       const cv = document.createElement('canvas');
       cv.width = Math.round(cw * DPR);
       cv.height = Math.round(ch * DPR);
@@ -376,7 +388,7 @@ function build() {
       cv.style.height = ch + 'px';
       const g = cv.getContext('2d');
       g.scale(DPR, DPR);
-      g.translate(pad, pad);
+      g.translate(ppad, ppad);
 
       g.beginPath();
       piecePath(g, 0, 0, pw, ph, e, size);
@@ -384,8 +396,8 @@ function build() {
       // made the browser re-filter every piece on every frame
       g.save();
       g.shadowColor = 'rgba(0,0,0,.5)';
-      g.shadowBlur = Math.min(14, pad * 0.6);
-      g.shadowOffsetY = Math.min(7, pad * 0.28);
+      g.shadowBlur = Math.min(14, ppad * 0.6);
+      g.shadowOffsetY = Math.min(7, ppad * 0.28);
       g.fillStyle = PAL.bg;
       g.fill();
       g.restore();
@@ -402,8 +414,8 @@ function build() {
 
       const el = document.createElement('div');
       el.className = 'piece';
-      el.style.left = c * pw - pad + 'px';
-      el.style.top = r * ph - pad + 'px';
+      el.style.left = c * pw - ppad + 'px';
+      el.style.top = r * ph - ppad + 'px';
       const inner = document.createElement('div');
       inner.className = 'inner';
       inner.style.setProperty('--d', (-R() * 3.2).toFixed(2) + 's');
@@ -414,9 +426,6 @@ function build() {
     }
   }
 
-  // the missing piece: the one carrying the heart of the X mark
-  const keyR = Math.min(rows - 1, Math.floor(layout.key.y / ph));
-  const keyC = Math.min(cols - 1, Math.floor(layout.key.x / pw));
   const key = pieces.find((p) => p.r === keyR && p.c === keyC);
   key.el.classList.add('key');
   const hole = drawHole(key, pw, ph, pad, size);
@@ -636,7 +645,7 @@ function buildTimeline(pieces, key, hole, { vw, vh, W, H, pw, ph, mobile }) {
   for (const p of pieces) p.s1 = stormState(p, stormT(p.t3)); // where each piece is when it leaves the storm
 
   pieces.forEach((p) => gsap.set(p.el, p.s0));
-  heroPhysics = createHeroPhysics(pieces, { vw, vh, pw });
+  heroPhysics = createHeroPhysics(pieces, { vw, vh, pw, ph });
   heroPhysics.setEnabled(true);
   gsap.set(boardEl, { '--glow': 0 });
   gsap.set(hole, { autoAlpha: 0 });
@@ -709,7 +718,8 @@ function buildTimeline(pieces, key, hole, { vw, vh, W, H, pw, ph, mobile }) {
   others.forEach((p) => tl.fromTo(p.el, p.s1, { x: 0, y: 0, rotation: 0, scale: 1, zIndex: 1, duration: ASM_DUR, ease: 'power3.inOut', immediateRender: false }, p.t3));
 
   // 3 · the missing piece leaves the storm last and hovers beside its hole …
-  const hover = mobile ? { x: pw * 0.15, y: -ph * 1.25, scale: 1.45 } : { x: pw * 1.35, y: -ph * 0.7, scale: 1.75 };
+  // (the pieces are large now: a gentle lift, so the hovering piece stays on screen)
+  const hover = mobile ? { x: 0, y: -ph * 0.85, scale: 1.2 } : { x: pw * 0.75, y: -ph * 0.45, scale: 1.25 };
   tl.fromTo(key.el, key.s1, { ...hover, rotation: -10, zIndex: 5, duration: KEY_HOVER, ease: 'power3.inOut', immediateRender: false }, KEY_OUT);
   tl.to(hole, { autoAlpha: 1, duration: 0.4 }, KEY_OUT + 0.6);
   tl.fromTo('.key-caption', { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.4 }, CAPTION);
@@ -756,15 +766,17 @@ function onHeroFrame(tl) {
 // The tornado later picks every piece up from wherever it ended: stormState() reads p.ax / p.ay / p.s0.rotation.
 let heroPhysics = null;
 
-function createHeroPhysics(pieces, { vw, vh, pw }) {
+function createHeroPhysics(pieces, { vw, vh, pw, ph = pw }) {
   const halfW = vw / 2, halfH = vh / 2;
-  const bodies = pieces.map((p) => ({ p, vx: 0, vy: 0, w: 0, r: pw * p.s0.scale * 0.52, awake: false, path: new Path2D(piecePathD(p.e, pw)) }));
+  // each piece's outline as drawn (a rectangle, or the jigsaw shape of the missing piece and its neighbours)
+  const outline = (e) => { const path = new Path2D(); piecePath(path, 0, 0, pw, ph, e, Math.min(pw, ph)); return path; };
+  const bodies = pieces.map((p) => ({ p, vx: 0, vy: 0, w: 0, r: ((pw + ph) / 2) * p.s0.scale * 0.52, awake: false, path: outline(p.e) }));
   const hitCtx = document.createElement('canvas').getContext('2d');
   // is a point (stage-centre coords) on this piece's actual shape? undo its move, turn and scale, then test the outline
   const hits = (b, m) => {
     const a = (-b.p.s0.rotation * Math.PI) / 180;
     const dx = m.x - b.p.ax, dy = m.y - b.p.ay, s = b.p.s0.scale;
-    return hitCtx.isPointInPath(b.path, (dx * Math.cos(a) - dy * Math.sin(a)) / s + pw / 2, (dx * Math.sin(a) + dy * Math.cos(a)) / s + pw / 2);
+    return hitCtx.isPointInPath(b.path, (dx * Math.cos(a) - dy * Math.sin(a)) / s + pw / 2, (dx * Math.sin(a) + dy * Math.cos(a)) / s + ph / 2);
   };
   const byEl = new Map(bodies.map((b) => [b.p.el, b]));
   let drag = null;
