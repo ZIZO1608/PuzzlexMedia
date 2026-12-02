@@ -2503,3 +2503,44 @@ body:has(.px-consent.in) .sh-ping { translate: 0 calc(-100% - 150px); }
   background: rgba(10, 10, 11, .72); color: rgba(244, 244, 241, .85); font-size: 12px; line-height: 1.6;
 }
 .article-cover-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- home · what our clients say: square black cards, two arrows under them (extras.js) ---------- */
+.tm-cards { margin-top: clamp(28px, 5vh, 48px); }
+.tmc-track {
+  list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: clamp(260px, 24vw, 330px); column-gap: 16px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px;
+}
+.tmc-track::-webkit-scrollbar { display: none; }
+.tmc-track:focus-visible { outline: 2px solid rgba(255, 255, 255, .5); outline-offset: 4px; border-radius: 12px; }
+/* a square, black, white text only */
+.tmc {
+  aspect-ratio: 1; scroll-snap-align: start; display: flex; flex-direction: column; gap: 14px; padding: 22px;
+  background: #0b0b0c; border: 1px solid rgba(255, 255, 255, .1); border-radius: 18px; color: #f4f4f1;
+  transition: border-color .25s ease, transform .25s ease;
+}
+.tmc:hover { border-color: rgba(255, 255, 255, .28); transform: translateY(-3px); }
+.tmc .tm-stars svg { width: 16px; height: 16px; fill: rgba(255, 255, 255, .16); }
+.tmc .tm-stars svg.on { fill: #f4f4f1; }
+.tmc-quote { flex: 1; min-height: 0; font-size: 15px; line-height: 1.85; color: rgba(244, 244, 241, .86); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
+.tmc-who { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .1); }
+.tmc-who span { display: grid; gap: 2px; min-width: 0; }
+.tmc-who b { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmc-who small { color: rgba(244, 244, 241, .55); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmc-face { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: #1c1c1f; color: #f4f4f1; font-weight: 900; font-size: 18px; border: 1px solid rgba(255, 255, 255, .14); }
+img.tmc-face.logo { object-fit: contain; padding: 6px; background: #fff; }
+/* the two arrows: black circles, white chevrons */
+.tmc-arrows { display: flex; justify-content: center; gap: 12px; margin-top: 20px; }
+.tm-cards.is-static .tmc-arrows { display: none; }
+.tmc-arrow {
+  width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: #0b0b0c; border: 1px solid rgba(255, 255, 255, .18); color: #f4f4f1; transition: border-color .2s, background-color .2s, opacity .2s;
+}
+.tmc-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] .tmc-arrow svg { transform: scaleX(-1); }
+.tmc-arrow:not(:disabled):hover { border-color: #f4f4f1; background: #18181a; }
+.tmc-arrow:disabled { opacity: .3; cursor: default; }
+.tmc-arrow:focus-visible { outline: 2px solid #f4f4f1; outline-offset: 3px; }
+@media (max-width: 600px) { .tmc-track { grid-auto-columns: 82%; } .tmc { padding: 18px; } }
+/* Shater, no questions left: the send arrow is WhatsApp green and opens the chat with the team */
+.sh-send.is-wa, .sh-form .sh-send.is-wa { background: #25D366; color: #fff; opacity: 1; cursor: pointer; box-shadow: 0 6px 16px -6px rgba(37, 211, 102, .8); }
+.sh-send.is-wa:hover { transform: scale(1.06); background: #1ebe5b; }

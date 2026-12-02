@@ -265,8 +265,12 @@ document.addEventListener('DOMContentLoaded', function initShater() {
         : st.left === 2 ? T('سؤالان متبقيان', '2 questions left')
           : T(`${st.left} أسئلة متبقية`, `${st.left} questions left`);
     input.disabled = done;
-    send.disabled = done || busy;
-    input.placeholder = done ? T('كمّل مع فريقنا على واتساب ↑', 'Carry on with our team on WhatsApp ↑') : T('اكتب سؤالك…', 'Type your question…');
+    // no questions left: the send arrow turns WhatsApp green and opens the chat with the team
+    const toWa = done && Boolean(waHref);
+    send.disabled = (done && !toWa) || busy;
+    send.classList.toggle('is-wa', toWa);
+    send.setAttribute('aria-label', toWa ? T('كمّل مع فريقنا على واتساب', 'Carry on with our team on WhatsApp') : T('إرسال', 'Send'));
+    input.placeholder = done ? T('كمّل مع فريقنا على واتساب', 'Carry on with our team on WhatsApp') : T('اكتب سؤالك…', 'Type your question…');
     panel.classList.toggle('is-done', done);
   };
 
@@ -352,7 +356,11 @@ document.addEventListener('DOMContentLoaded', function initShater() {
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); ask(input.value); }
   });
-  form.addEventListener('submit', (ev) => { ev.preventDefault(); ask(input.value); });
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (st.left <= 0 && waHref) { window.open(waHref, '_blank', 'noopener'); return; } // the green arrow: on to WhatsApp
+    ask(input.value);
+  });
 
   // open / close: the chat grows out of the piece (and goes back into it), like an app from the Dock.
   // From the piece's centre it starts as a small rounded square, stretches up and out, then settles.
@@ -531,6 +539,36 @@ document.addEventListener('DOMContentLoaded', function initShater() {
     const items = (copy) => row.map((p) => `<li${copy ? ' aria-hidden="true"' : ''}><img src="${src(p.src)}" alt="${copy ? '' : (p.name || '').replace(/[<>"&]/g, '')}" loading="lazy" decoding="async" width="132" height="70"></li>`).join('');
     return `<div class="ls-row${r ? ' rev' : ''}" style="--dur:${Math.max(28, row.length * 3.2)}s"><ul class="ls-track">${items(false)}${items(true)}</ul></div>`;
   }).join('');
+})();
+
+/* ---------- home · the reviews: square black cards in a row that scrolls sideways (finger, trackpad), and two
+   arrows under it that move it a card at a time; an arrow greys out at its end of the row ---------- */
+(function initTestimonialCards() {
+  const box = document.querySelector('[data-tm-cards]');
+  const track = box && box.querySelector('.tmc-track');
+  if (!track) return;
+  const arrows = [...box.querySelectorAll('.tmc-arrow')];
+  // how far one press moves: a card and the gap after it
+  const step = () => {
+    const card = track.querySelector('.tmc');
+    return card ? card.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || 0) : track.clientWidth;
+  };
+  const rtl = getComputedStyle(track).direction === 'rtl';
+  // "next" goes the way the page reads: leftwards in Arabic, rightwards in English
+  arrows.forEach((b) => b.addEventListener('click', () => {
+    const dir = Number(b.dataset.dir) * (rtl ? -1 : 1);
+    track.scrollBy({ left: dir * step(), behavior: REDUCED ? 'auto' : 'smooth' });
+  }));
+  // which ends are reached (scrollLeft runs 0 → −max in RTL, 0 → max otherwise)
+  const ends = () => {
+    const max = track.scrollWidth - track.clientWidth;
+    const at = Math.abs(track.scrollLeft);
+    arrows.forEach((b) => { b.disabled = Number(b.dataset.dir) < 0 ? at <= 2 : at >= max - 2; });
+    box.classList.toggle('is-static', max <= 2);
+  };
+  track.addEventListener('scroll', () => requestAnimationFrame(ends), { passive: true });
+  window.addEventListener('resize', ends);
+  ends();
 })();
 
 /* ---------- feedback page · rivers of reviews: rows of interlocking puzzle pieces sliding past, each row its own
