@@ -1,5 +1,8 @@
-/* PuzzleX — loading screen: a 3×3 puzzle assembles as the page loads, the lime X key piece drops in last,
-   then the pieces fly apart to reveal the page. Shown once per browser tab session.
+/* PuzzleX — loading screen: an almost empty dark screen with the wordmark and a thin lime line that fills as the
+   page loads, then a short fade. Shown once per browser tab session.
+   It stays light on purpose: the page builds its hero while this is on screen, so the only thing that moves is the
+   line (a transform, drawn by the compositor) and the wordmark's soft breathing (opacity, CSS). Nothing is laid
+   out again per frame, no text changes, no pieces fly.
    Runs right after its own markup, before the page's other scripts, so it depends on nothing else. */
 
 (function initLoader() {
@@ -9,54 +12,58 @@
   if (!root.classList.contains('is-loading')) { el.remove(); return; }
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pieces = [...el.querySelectorAll('.loader-piece')];
-  const num = el.querySelector('.loader-num');
-  const MIN_MS = reduced ? 0 : 600;  // a glimpse of the puzzle, not a wait: the page is what people came for
-  const MAX_MS = 2500;               // never hold the page hostage to a slow resource
+  const line = el.querySelector('.loader-line i');
+  const MIN_MS = reduced ? 0 : 500;  // a glimpse, not a wait: the page is what people came for
+  const MAX_MS = 2200;               // never hold the page hostage to a slow resource
   const t0 = performance.now();
 
   // real progress: fonts, the page's own scripts (deferred, so done by DOMContentLoaded) and the images above the
-  // fold; not the window's load event, which also waits for audio and everything else and only delays the page
-  let total = 2, done = 0;
-  const tick = () => { done++; };
+  // fold; not the window's load event, which also waits for audio and everything else
+  let total = 2, done = 0, domReady = false;
+  // once everything is in, the screen goes on a timer of its own (the line fills on the frames that are drawn, but
+  // a page busy building its hero, or a tab in the background, must not keep the screen up)
+  const tick = () => {
+    done++;
+    if (domReady && done >= total) setTimeout(finish, Math.max(0, MIN_MS - (performance.now() - t0)) + 150);
+  };
   document.fonts.ready.then(tick, tick);
   document.addEventListener('DOMContentLoaded', () => {
-    tick();
     // a lazy image far down the page doesn't load until it's scrolled to: waiting for it would always run to MAX_MS
     const imgs = [...document.images].filter((img) => !img.closest('.loader') && img.loading !== 'lazy');
     total += imgs.length;
+    domReady = true;
+    tick();
     imgs.forEach((img) => {
       if (img.complete) tick();
       else { img.addEventListener('load', tick, { once: true }); img.addEventListener('error', tick, { once: true }); }
     });
   }, { once: true });
 
-  let shown = 0, placed = 0, finished = false;
+  let shown = 0, finished = false;
   const frame = (now) => {
-    const elapsed = Math.max(0, now - t0); // a first frame can be stamped just before t0
+    const elapsed = Math.max(0, now - t0);
     const real = elapsed > MAX_MS ? 1 : done / total;
     const pace = MIN_MS ? Math.min(1, elapsed / MIN_MS) : 1;
     const target = Math.min(real, pace);
-    shown += (target - shown) * 0.2;
-    if (target === 1 && 1 - shown < 0.004) shown = 1;
-    num.textContent = Math.round(shown * 100);
-    // the eight outer pieces land in turn; the key waits for 100%
-    const want = Math.min(pieces.length, Math.floor(shown * (pieces.length + 1)));
-    while (placed < want) pieces[placed++].classList.add('is-in');
-    if (shown === 1 && !finished) { finished = true; finish(); return; }
+    shown += (target - shown) * 0.25;
+    if (target === 1 && 1 - shown < 0.01) shown = 1;
+    if (line) line.style.transform = `scaleX(${shown.toFixed(3)})`;
+    if (shown === 1) { finish(); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  // a tab opened in the background draws no frames: the page still appears on time
+  setTimeout(finish, MAX_MS + 400);
 
   function finish() {
-    el.classList.add('is-complete');           // the key piece drops in
-    const hold = reduced ? 0 : 200;
-    setTimeout(() => {
-      el.classList.add('is-leaving');          // pieces fly apart, the backdrop fades
-      root.classList.remove('is-loading');
-      try { sessionStorage.setItem('puzzlex-loaded', '1'); } catch (e) { /* shows again next page, that's all */ }
-      document.dispatchEvent(new CustomEvent('loaderdone'));
-      setTimeout(() => el.remove(), reduced ? 300 : 1100);
-    }, hold);
+    if (finished) return;
+    finished = true;
+    try { performance.mark('px-loader-done'); } catch (e) { /* timing only */ }
+    if (line) line.style.transform = 'scaleX(1)';
+    el.classList.add('is-leaving'); // a short fade
+    root.classList.remove('is-loading');
+    try { sessionStorage.setItem('puzzlex-loaded', '1'); } catch (e) { /* shows again next page, that's all */ }
+    document.dispatchEvent(new CustomEvent('loaderdone'));
+    setTimeout(() => el.remove(), reduced ? 200 : 600);
   }
 })();

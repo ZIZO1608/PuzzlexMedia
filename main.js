@@ -357,22 +357,56 @@ function build() {
   // the missing piece: the one carrying the heart of the X mark
   const keyR = Math.min(rows - 1, Math.floor(layout.key.y / ph));
   const keyC = Math.min(cols - 1, Math.floor(layout.key.x / pw));
-  // every edge is straight except the missing piece's: tabs out at the top and bottom, cut in on the sides, and its
-  // four neighbours take the matching shape, so it still locks into its place
+  // which cells carry part of the picture (words, the mark, a shape): a cell that's only the dark background and its
+  // faint grid would fly about as a blank tile, so it isn't a piece; it's drawn straight onto the board (drawGhost)
+  const hasArt = (() => {
+    const S = 0.5, probe = document.createElement('canvas');
+    probe.width = Math.ceil(W * S); probe.height = Math.ceil(H * S);
+    const pc = probe.getContext('2d', { willReadFrequently: true });
+    pc.drawImage(master, 0, 0, probe.width, probe.height);
+    const px = pc.getImageData(0, 0, probe.width, probe.height).data;
+    const bg = [12, 12, 13]; // PAL.bg
+    return (r, c) => {
+      const x0 = Math.floor(c * pw * S), x1 = Math.min(probe.width, Math.floor((c + 1) * pw * S));
+      const y0 = Math.floor(r * ph * S), y1 = Math.min(probe.height, Math.floor((r + 1) * ph * S));
+      let ink = 0;
+      for (let y = y0; y < y1; y += 2) {
+        for (let x = x0; x < x1; x += 2) {
+          const i = (y * probe.width + x) * 4;
+          // clearly more than the background, its grid lines and the soft lime glow
+          if (Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2])) > 70) ink++;
+        }
+      }
+      return ink / (((x1 - x0) * (y1 - y0)) / 4 || 1) > 0.006;
+    };
+  })();
+  // every edge is straight except the missing piece's: tabs out at the top and bottom, cut in on the sides, and those
+  // neighbours take the matching shape, so it still locks into its place. A side whose neighbour is blank stays
+  // straight (that neighbour isn't a piece); with no picture around it at all, it keeps its top and bottom tabs anyway
   const R = rng(11);
   const hE = Array.from({ length: rows - 1 }, () => Array(cols).fill(0)); // bottom edge of (r, c)
   const vE = Array.from({ length: rows }, () => Array(cols - 1).fill(0)); // right edge of (r, c)
-  if (keyR > 0) hE[keyR - 1][keyC] = -1;
-  if (keyR < rows - 1) hE[keyR][keyC] = 1;
-  if (keyC > 0) vE[keyR][keyC - 1] = 1;
-  if (keyC < cols - 1) vE[keyR][keyC] = -1;
+  const sides = [
+    [keyR > 0 && hasArt(keyR - 1, keyC), () => { hE[keyR - 1][keyC] = -1; }],
+    [keyR < rows - 1 && hasArt(keyR + 1, keyC), () => { hE[keyR][keyC] = 1; }],
+    [keyC > 0 && hasArt(keyR, keyC - 1), () => { vE[keyR][keyC - 1] = 1; }],
+    [keyC < cols - 1 && hasArt(keyR, keyC + 1), () => { vE[keyR][keyC] = -1; }],
+  ];
+  sides.forEach(([on, set]) => on && set());
+  if (!sides.some(([on]) => on)) { if (keyR > 0) hE[keyR - 1][keyC] = -1; if (keyR < rows - 1) hE[keyR][keyC] = 1; }
   const size = Math.min(pw, ph);
   const pad = Math.ceil(size * TAB_DEPTH + 4); // room for a tab
   const flatPad = 18; // a straight piece only needs room for its shadow
 
+  // a piece where there is picture, the missing piece itself, and any neighbour it locks into
+  const isPiece = (r, c) => hasArt(r, c) || (r === keyR && c === keyC)
+    || (r > 0 && hE[r - 1][c] !== 0) || (r < rows - 1 && hE[r][c] !== 0) || (c > 0 && vE[r][c - 1] !== 0) || (c < cols - 1 && vE[r][c] !== 0);
+  const blanks = [];
+
   const pieces = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      if (!isPiece(r, c)) { blanks.push({ r, c }); continue; }
       const e = {
         t: r === 0 ? 0 : -hE[r - 1][c],
         b: r === rows - 1 ? 0 : hE[r][c],
@@ -430,7 +464,7 @@ function build() {
   key.el.classList.add('key');
   const hole = drawHole(key, pw, ph, pad, size);
 
-  drawGhost(W, H, pw, ph, pad, size, pieces);
+  drawGhost(W, H, pw, ph, pad, size, pieces, blanks, master);
   placeCta(layout.cta, W);
   placeChipLinks(layout.chips);
   placeIconShine(layout.key, layout.icon);
@@ -475,7 +509,7 @@ function drawHole(key, pw, ph, pad, size) {
   return wrap;
 }
 
-function drawGhost(W, H, pw, ph, pad, size, pieces) {
+function drawGhost(W, H, pw, ph, pad, size, pieces, blanks = [], master = null) {
   ghostEl.width = Math.round((W + pad * 2) * DPR);
   ghostEl.height = Math.round((H + pad * 2) * DPR);
   ghostEl.style.width = W + pad * 2 + 'px';
@@ -488,6 +522,8 @@ function drawGhost(W, H, pw, ph, pad, size, pieces) {
 
   g.fillStyle = PAL.ghostFill;
   g.fillRect(0, 0, W, H);
+  // the cells with nothing on them (no piece): already in place, straight from the picture
+  if (master) for (const b of blanks) g.drawImage(master, b.c * pw * DPR, b.r * ph * DPR, pw * DPR, ph * DPR, b.c * pw, b.r * ph, pw, ph);
   g.setLineDash([3, 6]);
   g.strokeStyle = PAL.ghostLine;
   g.lineWidth = 1;

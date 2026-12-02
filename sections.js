@@ -611,6 +611,16 @@ async function initSections() {
   await document.fonts.load('800 20px Alexandria', T('مكانك هنا', 'YOUR SPOT')).catch(() => {});
   // the logos are far below the fold: fetch them once the page has loaded, so on a slow line they don't hold up the loader and the hero
   if (document.readyState !== 'complete') await new Promise((res) => window.addEventListener('load', res, { once: true }));
+  // …and only once the visitor heads that way (about a screen and a half before it): 48 logos read pixel by pixel and
+  // 49 shadowed pieces made the moment the page appeared stutter, for a section nobody could see yet
+  await new Promise((res) => {
+    const sec = $('.partners');
+    if (!('IntersectionObserver' in window)) { res(); return; }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); res(); }
+    }, { rootMargin: '150% 0px 150% 0px' });
+    io.observe(sec);
+  });
   // a logo that fails to load is left out rather than breaking the puzzle
   partnerImgs = (await Promise.all(PARTNERS.map((p) => loadImage(assetUrl(p.src)).then((img) => Object.assign(img, { _name: p.name || '' }), () => null)))).filter(Boolean);
   GRID = 3;
