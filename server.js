@@ -27,6 +27,7 @@ const { createGeo } = require('./lib/geo');
 const { createInvoices } = require('./lib/invoices');
 const { articlePage, shownIn, hasLang, articleHref } = require('./lib/articles');
 const { createCompany } = require('./lib/company');
+const { migrateProject, FRAME_HOSTS, imagesOf } = require('./lib/blocks');
 
 const ROOT = __dirname;
 const PORT = Number(process.argv[2] || process.env.PORT || 8080);
@@ -41,6 +42,16 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 // editable content (admin panel) lives in DATA_DIR next to the messages; see lib/store.js
 const store = createStore({ dataDir: DATA_DIR, root: ROOT });
 store.seed();
+// projects saved before the Behance-style editor: each gallery becomes blocks, once; the old file is kept beside it
+(function migrateProjects() {
+  const data = store.read('projects.json', null);
+  if (!data || !Array.isArray(data.projects) || data.projects.every((p) => Array.isArray(p.blocks))) return;
+  const backup = path.join(store.dataDir, 'projects.before-blocks.json');
+  if (!fs.existsSync(backup)) fs.writeFileSync(backup, JSON.stringify(data, null, 1));
+  store.update('projects.json', data, (d) => ({ ...d, projects: d.projects.map((p) => migrateProject(p, store.uploadsDir)) }))
+    .then(() => console.log('[projects] galleries turned into blocks (the old file: projects.before-blocks.json)'))
+    .catch((err) => console.error('[projects] could not turn the galleries into blocks:', err.message));
+})();
 // the team, the company profile, the newsletter and job applications (lib/company.js); json / clientIp / readBody are below
 const company = createCompany({ store, json, clientIp, readBody });
 // Shater, the site's assistant: OpenRouter behind /api/assistant (lib/assistant.js); it answers from llms.txt
@@ -100,17 +111,25 @@ const HSTS = process.env.HSTS_PRELOAD === '1' ? 'max-age=63072000; includeSubDom
 // as "[csp] …"). CSP_ENFORCE=0 turns it back into Report-Only (report, don't block) if a page ever breaks.
 // Inline scripts are allowed by their hash, worked out per page.
 const CSP_HEADER = process.env.CSP_ENFORCE === '0' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy';
+// the 3D viewer's own stylesheet (assets/vendor/model-viewer.min.js 4.1.0, inside its shadow DOM): allowed by its hash; a new
+// version of the viewer has a new hash (the browser's CSP error names it)
+const MODEL_VIEWER_STYLE = "'sha256-yhlpZVZMy2vXExwTGihUWVSrOxyhMuvj+Ygg7pyBWek='";
 const cspFor = (hashes) => [
   "default-src 'self'",
-  `script-src 'self'${hashes.map((h) => ` 'sha256-${h}'`).join('')}${CLARITY_ID ? ' https://*.clarity.ms' : ''}`,
+  // 'wasm-unsafe-eval' lets the 3D viewer compile its WebAssembly decoder; it doesn't allow eval() of JavaScript
+  `script-src 'self' 'wasm-unsafe-eval'${hashes.map((h) => ` 'sha256-${h}'`).join('')}${CLARITY_ID ? ' https://*.clarity.ms' : ''}`,
   // stylesheets, <style> and fonts only from our own files (the fonts are self-hosted); style="" attributes stay allowed, since the
   // pages and animations set CSS variables in them (they can't run code; images they name still need img-src)
   "style-src 'self'",
-  "style-src-elem 'self'",
+  `style-src-elem 'self' ${MODEL_VIEWER_STYLE}`,
   "style-src-attr 'unsafe-inline'",
   "font-src 'self'",
   `img-src 'self' data: blob:${CLARITY_ID ? ' https://*.clarity.ms https://c.bing.com' : ''}`,
   `connect-src 'self'${CLARITY_ID ? ' https://*.clarity.ms https://c.bing.com' : ''}`,
+  // the embeds a project page may show (lib/blocks.js builds every frame address from these services only)
+  `frame-src 'self' ${FRAME_HOSTS.join(' ')}`,
+  // the 3D viewer turns a model's textures into blob: images and decodes in a worker
+  "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -311,7 +330,8 @@ function projectPage(html, id, en) {
   const page = (lang) => `${SITE_URL}/${lang === 'en' ? 'en/' : ''}project.html?id=${encodeURIComponent(p.id)}`;
   const url = page(en ? 'en' : 'ar');
   // the project's own cover as its share image, once one is uploaded
-  const image = /^\/?(uploads|assets)\/[\w./-]+$/.test(p.cover || '') ? `${SITE_URL}/${p.cover.replace(/^\//, '')}` : null;
+  const shot = p.cover || imagesOf(p)[0] || '';
+  const image = /^\/?(uploads|assets)\/[\w./-]+$/.test(shot) ? `${SITE_URL}/${shot.replace(/^\//, '')}` : null;
   html = html
     .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${esc(url)}"`)
     .replace(/(<link rel="alternate" hreflang="ar" href=")[^"]*"/, `$1${esc(page('ar'))}"`)
@@ -561,6 +581,19 @@ const server = http.createServer(async (req, res) => {
         return await (large[2] === 'pdf'
           ? sendLarge(req, res, path.join(store.uploadsDir, large[1]), 'application/pdf', cached)
           : sendLarge(req, res, path.join(store.uploadsDir, large[1]), large[2] === 'm4a' ? 'audio/mp4' : 'video/mp4', { ...cached, 'Content-Security-Policy': "default-src 'none'; media-src 'self'; sandbox" }));
+      } catch (err) {
+        if (err.code === 'ENOENT') return await notFound(req, res, p);
+        throw err;
+      }
+    }
+
+    // a 3D model and a ZIP attached to a project: served as they are (a ZIP always downloads)
+    const kept = p.match(/^\/uploads\/([a-f0-9]{24}\.(glb|zip))$/);
+    if (kept) {
+      const type = kept[2] === 'glb' ? 'model/gltf-binary' : 'application/zip';
+      const extra = kept[2] === 'zip' ? { 'Content-Disposition': 'attachment' } : {};
+      try {
+        return await sendLarge(req, res, path.join(store.uploadsDir, kept[1]), type, { 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; sandbox", ...extra });
       } catch (err) {
         if (err.code === 'ENOENT') return await notFound(req, res, p);
         throw err;

@@ -540,7 +540,7 @@ async function viewProjects(view, arg) {
       p.cover ? h('div', { class: 'thumb' }, h('img', { src: asset(p.cover), alt: '' })) : h('div', { class: 'thumb logo' }, h('img', { src: asset(p.logo), alt: '' })),
       h('div', null,
         h('div', { class: 't', dir: 'auto' }, p.title.ar || '(بدون عنوان)'),
-        h('div', { class: 'c', dir: 'auto' }, p.client.ar, ' · ', sectorName(p.sector), p.year ? ` · ${p.year}` : '', p.gallery.length ? ` · ${p.gallery.length} ملفات` : ' · صور مؤقتة')),
+        h('div', { class: 'c', dir: 'auto' }, p.client.ar, ' · ', sectorName(p.sector), p.year ? ` · ${p.year}` : '', (p.blocks || []).length ? ` · ${p.blocks.length} عنصراً` : ' · بلا محتوى بعد')),
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'تقديم', 'aria-label': 'تقديم', disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
         h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'تأخير', 'aria-label': 'تأخير', disabled: i === data.projects.length - 1, onclick: () => move(i, 1) }, '↓'),
@@ -555,193 +555,14 @@ function addProject() {
   const p = {
     id: `project-${n}`, sector: 'brand', year: new Date().getFullYear(),
     client: { ar: '', en: '' }, title: { ar: '', en: '' }, summary: { ar: '', en: '' }, services: { ar: [], en: [] },
-    logo: proj.partners[0] ? proj.partners[0].src : 'assets/partners/p01.webp', colors: ['#1f8f63', '#0b3d2d'], cover: '', gallery: [], _new: true,
+    logo: proj.partners[0] ? proj.partners[0].src : 'assets/partners/p01.webp', colors: ['#1f8f63', '#0b3d2d'], cover: '',
+    blocks: [], style: { bg: '#ffffff', fg: '#191919', gap: 0 }, tags: { ar: [], en: [] }, tools: [], credits: [], assets: [], _new: true,
   };
   proj.data.projects.unshift(p);
   location.hash = `#/projects/${encodeURIComponent(p.id)}`;
 }
 
-function projectEditor(view, id) {
-  const p = proj.data.projects.find((x) => x.id === id);
-  if (!p) { view.replaceChildren(h('div', { class: 'empty' }, 'المشروع غير موجود. ', h('a', { href: '#/projects' }, 'العودة إلى المشاريع'))); return; }
-  const changed = () => refreshBar();
-  const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 50);
-
-  const pairField = (label, key, multiline, required) => h('div', { class: 'pair' }, ['ar', 'en'].map((lang) => h('label', { class: 'field' },
-    h('span', null, `${label} — ${lang === 'ar' ? 'بالعربية' : 'English'}`, required && lang === 'ar' ? h('b', null, ' *') : null),
-    h(multiline ? 'textarea' : 'input', {
-      value: p[key][lang], dir: lang === 'ar' ? 'rtl' : 'ltr', rows: multiline ? 5 : null,
-      oninput: (e) => {
-        p[key][lang] = e.target.value;
-        if (p._new && !p._idTouched && lang === 'en' && (key === 'client' || key === 'title')) { idInput.value = p.id = slugify(`${p.client.en} ${p.title.en}`) || p.id; showId(); }
-        changed();
-      },
-    }))));
-
-  // the page address updates as the link name is typed
-  const idHint = h('span', { class: 'hint ltr' });
-  const showId = () => { idHint.textContent = `www.puzzlexmedia.com/project.html?id=${p.id}`; };
-  showId();
-  const idInput = h('input', { value: p.id, dir: 'ltr', oninput: (e) => { p.id = e.target.value.trim().toLowerCase(); p._idTouched = true; showId(); changed(); }, onchange: () => history.replaceState(null, '', `#/projects/${encodeURIComponent(p.id)}`) });
-
-  const servicesField = h('div', { class: 'pair' }, ['ar', 'en'].map((lang) => h('label', { class: 'field' },
-    h('span', null, `الخدمات المقدّمة — ${lang === 'ar' ? 'بالعربية' : 'English'}`),
-    h('input', { value: p.services[lang].join(lang === 'ar' ? '، ' : ', '), dir: lang === 'ar' ? 'rtl' : 'ltr', oninput: (e) => { p.services[lang] = e.target.value.split(/[،,]/).map((s) => s.trim()).filter(Boolean); changed(); } }),
-    h('span', { class: 'hint' }, 'افصل بين الخدمات بفاصلة')))) ;
-
-  const logoBox = h('div', { class: 'logo-box' }, h('img', { src: asset(p.logo), alt: 'الشعار' }));
-  const setLogo = (src) => { p.logo = src; logoBox.replaceChildren(h('img', { src: asset(src), alt: 'الشعار' })); changed(); };
-  const pickLogo = () => {
-    const dlg = h('dialog', null, h('h2', null, 'اختر شعار العميل من شعارات الشركاء'),
-      h('div', { class: 'pick-grid' }, proj.partners.map((pt) => h('button', { type: 'button', title: pt.name || '', onclick: () => { setLogo(pt.src); dlg.close(); } }, h('img', { src: asset(pt.src), alt: pt.name || '', loading: 'lazy' })))),
-      h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'إغلاق'));
-    dlg.addEventListener('close', () => dlg.remove());
-    document.body.append(dlg);
-    dlg.showModal();
-  };
-
-  const coverWrap = h('div', { class: 'images' });
-  const drawCover = () => coverWrap.replaceChildren(p.cover
-    ? h('div', { class: 'img-tile' }, h('img', { src: asset(p.cover), alt: 'صورة الغلاف' }), h('div', { class: 'acts' },
-      h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: () => { p.cover = ''; drawCover(); changed(); } }, 'إزالة')))
-    : dropZone('رفع صورة الغلاف', false, async ([f]) => {
-      try { toast('جارٍ رفع الصورة…'); p.cover = await upload(f, 1600); drawCover(); changed(); } catch (err) { toast(err.message, 'err'); }
-    }));
-  drawCover();
-
-  const gallery = h('div', { class: 'images' });
-  const pending = new Set(); // tiles of the videos, sounds and PDFs still on their way
-  // an entry stays a plain address until something is added to it
-  const entryAt = (i) => (typeof p.gallery[i] === 'string' ? { src: p.gallery[i] } : p.gallery[i]);
-  const setEntry = (i, patch) => { p.gallery[i] = { ...entryAt(i), ...patch }; drawGallery(); changed(); };
-  const entryOf = ({ src, loop }) => (loop ? { src, loop: true } : src);
-  const sendFile = async (f, show) => (/^image\/(png|jpeg|webp)$/.test(f.type) ? { src: await upload(f, 2000, true) } : uploadMedia(f, show));
-  const galleryFace = (entry, i) => {
-    const src = entry.src;
-    const voice = entry.audio ? h('span', { class: 'media-badge media-badge-voice' }, 'تعليق صوتي') : null;
-    if (/\.m4a$/.test(src)) return h('a', { class: 'media-face', href: asset(src), target: '_blank', rel: 'noopener', title: 'تشغيل الصوت' }, 'صوت');
-    if (/\.pdf$/.test(src)) return h('a', { class: 'media-face', href: asset(src), target: '_blank', rel: 'noopener', title: 'فتح الملف' }, 'PDF');
-    if (/\.mp4$/.test(src)) {
-      return h('a', { class: 'media-face', href: asset(src), target: '_blank', rel: 'noopener', title: 'تشغيل الفيديو' },
-        h('video', { src: asset(src), poster: asset(entry.poster || src.replace(/\.mp4$/, '.jpg')), preload: 'metadata', muted: true }), h('span', { class: 'media-badge' }, entry.loop ? 'GIF' : 'فيديو'), voice);
-    }
-    return h('div', { class: 'media-face media-face-image' }, h('img', { src: asset(src), alt: entryText(entry.alt) || `صورة ${i + 1}` }), voice);
-  };
-  // what's written about one file, its poster and its voice-over; everything here takes effect with «حفظ التغييرات»
-  const editEntry = (i) => {
-    const entry = entryAt(i), src = entry.src;
-    const video = /\.mp4$/.test(src), image = !/\.(mp4|pdf|m4a)$/.test(src);
-    const text = (key, label, lang) => h('label', { class: 'field' }, h('span', null, `${label} — ${lang === 'ar' ? 'بالعربية' : 'English'}`),
-      h('input', { value: (entryAt(i)[key] || {})[lang] || '', dir: lang === 'ar' ? 'rtl' : 'ltr', lang, maxlength: LIMITS_SHORT, oninput: (e) => setEntry(i, { [key]: { ...(entryAt(i)[key] || {}), [lang]: e.target.value } }) }));
-    const status = h('p', { class: 'hint', role: 'status' });
-    const attach = (label, accept, send, key) => {
-      const line = h('div', { class: 'row' });
-      const draw = () => line.replaceChildren(
-        h('button', { type: 'button', class: 'btn btn-small', onclick: () => pickFiles(false, async ([f]) => {
-          try { status.textContent = 'جارٍ الرفع…'; setEntry(i, { [key]: await send(f) }); status.textContent = 'تم، واضغط «حفظ التغييرات» في الأسفل.'; draw(); } catch (err) { status.textContent = ''; toast(err.message, 'err'); }
-        }, accept) }, entryAt(i)[key] ? `استبدال ${label}` : `إضافة ${label}`),
-        entryAt(i)[key] ? h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: () => { setEntry(i, { [key]: '' }); draw(); } }, `إزالة ${label}`) : null);
-      draw();
-      return line;
-    };
-    const dlg = h('dialog', { class: 'media-edit' }, h('h2', null, video ? (entry.loop ? 'مقطع GIF' : 'فيديو') : image ? 'صورة' : /\.m4a$/.test(src) ? 'ملف صوتي' : 'ملف PDF'),
-      h('div', { class: 'pair' }, ['ar', 'en'].map((lang) => text('caption', 'التعليق تحت الملف (اختياري)', lang))),
-      image ? h('div', { class: 'pair' }, ['ar', 'en'].map((lang) => text('alt', 'وصف الصورة لقارئات الشاشة ومحركات البحث', lang))) : null,
-      video ? attach('صورة الغلاف', undefined, (f) => upload(f, 1600, true), 'poster') : null,
-      video || image ? attach('تعليق صوتي', [...MEDIA_TYPES.filter((t) => t.startsWith('audio/')), '.opus', '.m4a', '.oga'].join(','), async (f) => {
-        if (!isAudioFile(f)) throw new Error(`«${f.name}»: التعليق الصوتي ملف صوت فقط`);
-        const { src: sound } = await uploadMedia(f, (t) => { status.textContent = t; });
-        if (!/\.m4a$/.test(sound)) throw new Error(`«${f.name}»: التعليق الصوتي ملف صوت فقط`);
-        return sound;
-      }, 'audio') : null,
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn btn-small', onclick: () => pickFiles(false, async ([f]) => {
-        try {
-          status.textContent = 'جارٍ الرفع…';
-          const sent = await sendFile(f, (t) => { status.textContent = t; });
-          const { poster, loop, alt, ...kept } = entryAt(i); // a poster or description belonged to the old file
-          p.gallery[i] = { ...kept, src: sent.src, ...(sent.loop ? { loop: true } : {}) };
-          drawGallery(); changed();
-          dlg.close();
-          editEntry(i);
-        } catch (err) { status.textContent = ''; toast(err.message, 'err'); }
-      }, 'image/png,image/jpeg,image/webp,' + [...MEDIA_TYPES, '.opus', '.m4a', '.oga'].join(',')) }, 'استبدال الملف')),
-      status,
-      h('button', { type: 'button', class: 'btn btn-primary', onclick: () => dlg.close() }, 'تم'));
-    dlg.addEventListener('close', () => dlg.remove());
-    document.body.append(dlg);
-    dlg.showModal();
-  };
-  const addMedia = async (files) => {
-    for (const f of files) {
-      const line = h('span', null, 'جارٍ الرفع…');
-      const tile = h('div', { class: 'img-tile media-pending' }, h('b', { title: f.name }, f.name), line);
-      pending.add(tile);
-      drawGallery();
-      try {
-        p.gallery.push(entryOf(await uploadMedia(f, (text) => { line.textContent = text; })));
-        changed();
-      } catch (err) { toast(err.message, 'err'); }
-      pending.delete(tile);
-      drawGallery();
-    }
-  };
-  const drawGallery = () => gallery.replaceChildren(
-    ...p.gallery.map((g, i) => h('div', { class: 'img-tile' }, galleryFace(entryAt(i), i), h('div', { class: 'acts' },
-      h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'تقديم', 'aria-label': 'تقديم', disabled: i === 0, onclick: () => { [p.gallery[i - 1], p.gallery[i]] = [p.gallery[i], p.gallery[i - 1]]; drawGallery(); changed(); } }, '→'),
-      h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'التعليق والاستبدال', 'aria-label': 'التعليق والاستبدال', onclick: () => editEntry(i) }, '✎'),
-      h('button', { type: 'button', class: 'btn btn-icon btn-small btn-danger', title: 'حذف', 'aria-label': 'حذف', onclick: () => { p.gallery.splice(i, 1); drawGallery(); changed(); } }, '✕'),
-      h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'تأخير', 'aria-label': 'تأخير', disabled: i === p.gallery.length - 1, onclick: () => { [p.gallery[i + 1], p.gallery[i]] = [p.gallery[i], p.gallery[i + 1]]; drawGallery(); changed(); } }, '←')))),
-    dropZone('إضافة صور', true, async (files) => {
-      for (const [k, f] of files.entries()) {
-        try { toast(`جارٍ رفع الصورة ${k + 1} من ${files.length}…`); p.gallery.push(await upload(f, 2000, true)); drawGallery(); changed(); } catch (err) { toast(err.message, 'err'); }
-      }
-    }),
-    ...pending,
-    dropZone(['إضافة فيديو أو ', h('bdi', null, 'GIF'), ' أو صوت أو ', h('bdi', null, 'PDF')], true, addMedia, true));
-  drawGallery();
-
-  const remove = async () => {
-    if (!await ask(`حذف مشروع «${p.title.ar || p.id}»؟ يمكنك التراجع قبل الحفظ.`, { yes: 'حذف', danger: true })) return;
-    proj.data.projects.splice(proj.data.projects.indexOf(p), 1);
-    location.hash = '#/projects';
-  };
-
-  view.replaceChildren(
-    h('div', { class: 'page-head' }, h('div', null,
-      h('p', { class: 'kicker' }, 'PROJECT'),
-      h('h1', null, p.title.ar || 'مشروع جديد'),
-      h('p', null, h('a', { href: '#/projects' }, '→ كل المشاريع'))),
-      h('div', { class: 'row' },
-        p._new ? null : h('a', { class: 'btn btn-ghost', href: `/project.html?id=${encodeURIComponent(p.id)}`, target: '_blank', rel: 'noopener' }, 'عرض على الموقع ↗'),
-        h('button', { type: 'button', class: 'btn btn-danger', onclick: remove }, 'حذف المشروع'))),
-    h('div', { class: 'editor' },
-      h('div', { class: 'card' }, h('h2', null, 'النصوص'),
-        pairField('اسم العميل', 'client', false, true),
-        pairField('عنوان المشروع', 'title', false, true),
-        pairField('وصف المشروع', 'summary', true),
-        servicesField),
-      h('div', { class: 'card' }, h('h2', null, 'التصنيف'),
-        h('div', { class: 'two' },
-          h('label', { class: 'field' }, h('span', null, 'القطاع'),
-            h('select', { onchange: (e) => { p.sector = e.target.value; changed(); } }, Object.keys(proj.data.sectors).map((k) => h('option', { value: k, selected: p.sector === k }, sectorName(k))))),
-          h('label', { class: 'field' }, h('span', null, 'السنة (اختياري)'),
-            h('input', { type: 'number', min: 1990, max: 2100, value: p.year, dir: 'ltr', oninput: (e) => { p.year = e.target.value; changed(); } }))),
-        h('label', { class: 'field' }, h('span', null, 'اسم الرابط (بالإنجليزية)'), idInput,
-          idHint,
-          p._new ? null : h('span', { class: 'hint' }, 'تغييره يكسر الروابط القديمة التي شاركها أحد.'))),
-      h('div', { class: 'card' }, h('h2', null, 'الشعار'),
-        h('div', { class: 'logo-pick' }, logoBox, h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'btn', onclick: pickLogo }, 'اختيار من شعارات الشركاء'),
-          h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => pickFiles(false, async ([f]) => { try { setLogo(await upload(f, 600)); } catch (err) { toast(err.message, 'err'); } }) }, 'رفع شعار جديد')))),
-      h('div', { class: 'card' }, h('h2', null, 'صورة الغلاف'),
-        h('p', { class: 'hint' }, 'تظهر في بطاقة المشروع في صفحة الأعمال. بدونها يظهر غلاف مؤقت بألوان المشروع والشعار.'), coverWrap),
-      h('div', { class: 'card' }, h('h2', null, 'معرض المشروع'),
-        h('p', { class: 'hint' }, 'صور وفيديوهات وGIF وملفات صوت وPDF لصفحة المشروع، بالترتيب نفسه هنا: الصورة الأولى عريضة ثم اثنتان متجاورتان، والفيديو والصوت وPDF بعرض كامل. غيّر الترتيب بالسهمين، واضغط ✎ لكتابة تعليق أو إضافة صورة غلاف للفيديو أو تعليق صوتي أو استبدال الملف. تُضاف علامة PuzzleX المائية تلقائياً إلى كل صورة وفيديو وGIF وPDF. الفيديو وGIF حتى 500 ميغابايت، والصوت وPDF حتى 50 ميغابايت. قد تستغرق معالجة الفيديو عدة دقائق: أبقِ الصفحة مفتوحة واحفظ بعد انتهائها.'), gallery),
-      h('div', { class: 'card' }, h('h2', null, 'ألوان الغلاف المؤقت'),
-        h('div', { class: 'row' }, [0, 1].map((k) => h('label', { class: 'row' }, h('input', { type: 'color', value: p.colors[k], oninput: (e) => { p.colors[k] = e.target.value; changed(); } }), k ? 'اللون الثاني' : 'اللون الأول')))),
-    ),
-  );
-}
+// projectEditor(view, id): the Behance-style project editor is in admin/portfolio.js
 
 /* =========================================================
    Partner logos

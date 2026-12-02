@@ -586,41 +586,6 @@ const projectImage = (p, src, variant, w, h) => (src
   ? `<img class="cover" src="${escHtml(assetUrl(src))}" alt="${escHtml(p.title)} — ${escHtml(p.client)}" width="${w}" height="${h}" loading="lazy" decoding="async">`
   : coverSVG(p, variant, w, h));
 
-// a gallery entry is a file's address, or the same with what was added in the panel (caption, alt, poster, voice-over)
-const galleryEntry = (g) => (typeof g === 'string' ? { src: g } : g || {});
-const entryText = (v) => (v ? T(v.ar || v.en || '', v.en || v.ar || '') : '');
-const audioPlayer = (src, label) => `<audio src="${escHtml(assetUrl(src))}" controls preload="none" aria-label="${escHtml(label)}"></audio>`;
-
-// a gallery file: a video, a sound and a PDF are shown as what they are. A clip that was a GIF loops silently, but only
-// for visitors who haven't asked for less motion. Nothing here plays with sound until the visitor presses play.
-// Phones can't show a PDF inside a page (some would just download it), so the embedded viewer is only added where it
-// works and the button to open it is always there.
-const galleryFile = (p, entry, variant, w, h) => {
-  const src = entry.src;
-  const url = src ? escHtml(assetUrl(src)) : '';
-  const label = `${escHtml(p.title)} — ${escHtml(p.client)}`;
-  if (/\.mp4$/.test(url)) {
-    const poster = entry.poster ? escHtml(assetUrl(entry.poster)) : url.replace(/\.mp4$/, '.jpg');
-    const loop = entry.loop && !REDUCED ? ' autoplay muted loop' : '';
-    return `<video class="cover gallery-video" src="${url}" poster="${poster}" width="${w}" height="${h}" controls${loop} playsinline preload="metadata" aria-label="${label}"></video>`;
-  }
-  if (/\.m4a$/.test(url)) {
-    return `<div class="gallery-audio"><span class="gallery-audio-mark" aria-hidden="true">${T('صوت', 'Audio')}</span>${audioPlayer(src, `${T('تسجيل صوتي', 'Audio recording')} — ${p.title}`)}</div>`;
-  }
-  if (/\.pdf$/.test(url)) {
-    const viewer = matchMedia('(hover: hover) and (min-width: 721px)').matches ? `<iframe src="${url}#view=FitH&navpanes=0" title="${label}" loading="lazy"></iframe>` : '';
-    return `<div class="gallery-pdf">${viewer}<div class="gallery-pdf-bar"><span class="gallery-pdf-mark" aria-hidden="true">PDF</span><a class="btn btn-small" href="${url}" target="_blank" rel="noopener">${T('فتح ملف PDF', 'Open the PDF')}</a></div></div>`;
-  }
-  const alt = entryText(entry.alt);
-  if (alt) return `<img class="cover" src="${url}" alt="${escHtml(alt)}" width="${w}" height="${h}" loading="lazy" decoding="async">`;
-  return projectImage(p, src, variant, w, h);
-};
-const galleryFigure = (p, entry, variant, w, h, cls) => {
-  const caption = entryText(entry.caption);
-  const voice = entry.audio ? `<div class="gallery-voice"><span>${T('تعليق صوتي', 'Voice-over')}</span>${audioPlayer(entry.audio, `${T('تعليق صوتي', 'Voice-over')} — ${p.title}`)}</div>` : '';
-  return `<figure class="gallery-item ${cls}">${galleryFile(p, entry, variant, w, h)}${voice}${caption ? `<figcaption class="gallery-caption" dir="auto">${escHtml(caption)}</figcaption>` : ''}</figure>`;
-};
-
 function coverSVG(p, variant = 0, w = 400, h = 300) {
   const R = rng(hashStr(p.id) + variant * 101);
   const gid = `cv-${p.id}-${variant}-${w}x${h}`;
@@ -655,14 +620,6 @@ function coverSVG(p, variant = 0, w = 400, h = 300) {
   </svg>`;
 }
 
-const miniArrowPiece = () => {
-  const pad = Math.ceil(100 * TAB_DEPTH + 4);
-  return `<svg viewBox="${-pad} ${-pad} ${100 + 2 * pad} ${100 + 2 * pad}" aria-hidden="true">
-    <path d="${jigsawD({ t: 1, r: 0, b: -1, l: 1 }, 100, 100)}"/>
-    <path class="arrow" d="M64 50H34M48 34L32 50l16 16"/>
-  </svg>`;
-};
-
 /* ---------- Work · the grid, filtered by sector and by type of work ---------- */
 // a project's type comes from words in its service tags (either language), so new projects from the
 // admin panel sort themselves; `contact` is the service the empty-type message offers in the form.
@@ -679,16 +636,13 @@ const typesOf = (p) => WORK_TYPES.filter((t) => p.services.some((s) => t.words.s
 function initWork() {
   const grid = document.querySelector('.work-grid');
   if (!grid || typeof PROJECTS === 'undefined') return;
+  // Behance's card, the same markup the server draws (lib/blocks.js card); a project opens over the grid (portfolio.js)
   grid.innerHTML = PROJECTS.map((p) => `
     <li class="work-item" data-sector="${escHtml(p.sector)}" data-types="${typesOf(p).join(' ')}">
-      <a class="work-card" href="project.html?id=${encodeURIComponent(p.id)}">
-        <div class="work-cover">${projectImage(p, p.cover, 0, 400, 300)}<span class="work-go">${miniArrowPiece()}</span></div>
-        <div class="work-meta">
-          <span class="work-client">${escHtml(p.client)}</span>
-          <h2 class="work-title">${escHtml(p.title)}</h2>
-          <ul class="work-tags">${p.services.map((s) => `<li>${escHtml(s)}</li>`).join('')}</ul>
-        </div>
-      </a>
+      <article class="pf-card">
+        <a class="pf-card-cover" href="project.html?id=${encodeURIComponent(p.id)}" data-pf-open="${escHtml(p.id)}">${projectImage(p, p.cover, 0, 808, 632)}<span class="pf-card-shade" aria-hidden="true"></span><span class="pf-card-title">${escHtml(p.title)}</span></a>
+        <div class="pf-card-meta"><span class="pf-card-owner"><img class="pf-card-logo" src="${escHtml(assetUrl(p.logo))}" alt="" width="24" height="24" loading="lazy"><span dir="auto">${escHtml(p.client)}</span></span><span class="pf-card-sector">${escHtml(SECTORS[p.sector] || '')}</span></div>
+      </article>
     </li>`).join('');
 
   const items = [...grid.querySelectorAll('.work-item')];
@@ -803,81 +757,6 @@ function initWork() {
       onEnter: (batch) => gsap.to(batch, { y: 0, autoAlpha: 1, duration: phone ? 0.4 : 0.7, stagger: phone ? 0.04 : 0.08, ease: 'power3.out', overwrite: true }),
     });
     ScrollTrigger.refresh();
-  }
-}
-
-/* ---------- Work · one project page (project.html?id=…) ---------- */
-function initProject() {
-  const page = document.querySelector('.project');
-  if (!page || typeof PROJECTS === 'undefined') return;
-  const id = new URLSearchParams(location.search).get('id');
-  const i = PROJECTS.findIndex((p) => p.id === id);
-  if (i < 0) {
-    page.querySelector('.project-title').textContent = T('لم نجد هذا المشروع', 'Project not found');
-    page.querySelector('.project-summary').innerHTML = T('ربما تغيّر الرابط.', 'The link may have changed.') + ` <a href="work.html">${T('تصفّح كل الأعمال', 'Browse all work')}</a>.`;
-    document.title = `${T('لم نجد هذا المشروع', 'Project not found')} | PuzzleX Media`;
-    // only the message, the way back and the call to action are left (the server marks the page noindex)
-    page.querySelectorAll('.project-logo, .project-client, .project-facts, .project-gallery, .work-note, .project-nav').forEach((el) => el.remove());
-    return;
-  }
-  const p = PROJECTS[i];
-  document.title = `${p.title} — ${p.client} | PuzzleX Media`;
-  const meta = document.querySelector('meta[name="description"]');
-  if (meta) meta.setAttribute('content', p.summary);
-
-  page.querySelector('.project-logo').innerHTML = `<img src="${escHtml(assetUrl(p.logo))}" alt="${escHtml(p.client)}" width="96" height="96">`;
-  const clientEl = page.querySelector('.project-client');
-  clientEl.textContent = p.client;
-  clientEl.classList.toggle('is-latin', !/\p{Script=Arabic}/u.test(p.client)); // English names sit on the left, even on Arabic pages
-  page.querySelector('.project-title').textContent = p.title;
-  page.querySelector('.project-summary').textContent = p.summary;
-  page.querySelector('.project-sector').textContent = SECTORS[p.sector];
-  page.querySelector('.project-services').innerHTML = p.services.map((s) => `<a class="tag" href="services.html">${escHtml(s)}</a>`).join('');
-  if (p.year) page.querySelector('.project-year').textContent = p.year;
-  else page.querySelector('.project-year-row')?.remove();
-
-  // gallery, in the panel's order: one wide frame, two side by side, one wide again (repeating for more uploaded
-  // images). A video, sound or PDF always gets a whole row: beside anything else its height would leave a gap. The
-  // image count restarts after one, and an image that would wait beside one for its partner takes the whole row too.
-  const entries = p.gallery.map(galleryEntry);
-  const isFile = (entry) => /\.(mp4|pdf|m4a)$/.test((entry && entry.src) || '');
-  let run = 0;
-  const shape = (entry, k) => {
-    if (isFile(entry)) { run = 0; return [800, 450, 'wide']; }
-    const n = run++;
-    return n % 3 === 0 || (n % 3 === 1 && isFile(entries[k + 1])) ? [800, 450, 'wide'] : [400, 300, ''];
-  };
-  // no files yet: no stand-in pictures (the server leaves the gallery out of the HTML too)
-  page.querySelector('.work-note')?.remove();
-  const gallery = page.querySelector('.project-gallery');
-  if (!entries.length) gallery?.remove();
-  if (entries.length && gallery) {
-    gallery.innerHTML = entries.map((entry, k) => [k, ...shape(entry, k), entry]).map(([v, w, h, cls, entry]) => galleryFigure(p, entry, v, w, h, cls)).join('');
-    // one thing with sound at a time (the silent loops carry on), and a file that won't load says so instead of sitting broken
-    gallery.addEventListener('play', (ev) => {
-      if (ev.target.muted) return;
-      gallery.querySelectorAll('video, audio').forEach((m) => { if (m !== ev.target && !m.muted) m.pause(); });
-    }, true);
-    gallery.addEventListener('error', (ev) => {
-      if (!ev.target.matches('video, audio')) return;
-      const note = document.createElement('p');
-      note.className = 'gallery-error';
-      note.textContent = T('تعذّر تشغيل هذا الملف الآن.', 'This file can’t be played right now.');
-      ev.target.replaceWith(note);
-    }, true);
-  }
-
-  const prev = PROJECTS[(i - 1 + PROJECTS.length) % PROJECTS.length];
-  const next = PROJECTS[(i + 1) % PROJECTS.length];
-  page.querySelector('.project-nav').innerHTML = `
-    <a class="project-nav-link prev" href="project.html?id=${encodeURIComponent(prev.id)}"><span class="dir">${T('→ المشروع السابق', '← Previous project')}</span><span class="name">${escHtml(prev.title)}</span><span class="who">${escHtml(prev.client)}</span></a>
-    <a class="project-nav-link next" href="project.html?id=${encodeURIComponent(next.id)}"><span class="dir">${T('المشروع التالي ←', 'Next project →')}</span><span class="name">${escHtml(next.title)}</span><span class="who">${escHtml(next.client)}</span></a>`;
-
-  if (!REDUCED) {
-    gsap.from(page.querySelectorAll('.project-head, .project-summary, .project-facts > div'), { y: 30, autoAlpha: 0, duration: 0.7, stagger: 0.08, ease: 'power3.out', delay: 0.1 });
-    const figs = page.querySelectorAll('.gallery-item');
-    gsap.set(figs, { y: 50, autoAlpha: 0 });
-    ScrollTrigger.batch(figs, { start: 'top 92%', onEnter: (b) => gsap.to(b, { y: 0, autoAlpha: 1, duration: 0.8, stagger: 0.1, ease: 'power3.out' }) });
   }
 }
 
@@ -1705,7 +1584,6 @@ function initNewsletter() {
   initServiceBoard();
   initServiceReveal();
   initWork();
-  initProject();
   initFeedback();
   initFeedbackViewer();
   initContact();

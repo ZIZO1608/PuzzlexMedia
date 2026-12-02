@@ -43,6 +43,7 @@ function scrollToY(top) {
 
 // same-page links (#creative …) glide instead of jumping
 document.addEventListener('click', (ev) => {
+  if (ev.defaultPrevented) return; // handled already (the portfolio's own links to a project's details)
   const a = ev.target.closest('a[href^="#"]');
   if (!a || a.getAttribute('href').length < 2) return;
   const target = document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)));
