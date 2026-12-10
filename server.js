@@ -572,6 +572,24 @@ const server = http.createServer(async (req, res) => {
     if (p === '/llms.txt') return send(req, res, 200, await llmsEntry(), '.txt', { 'Cache-Control': 'no-cache' });
     if (indexNow.enabled && p === indexNow.keyPath) return send(req, res, 200, makeEntry(Buffer.from(indexNow.key), '.txt'), '.txt', { 'Cache-Control': 'no-cache' });
 
+    // the company profile as a download, named for people: «الملف التعريفي لشركة بزل إكس ميديا AR.pdf» / «… EN.pdf»
+    const prof = p.match(/^\/company-profile\/(ar|en)\.pdf$/);
+    if (prof) {
+      const src = store.read('profile.json', { ar: '', en: '' })[prof[1]];
+      if (!/^\/uploads\/[a-f0-9]{24}\.pdf$/.test(src || '')) return await notFound(req, res, p);
+      const tag = prof[1].toUpperCase();
+      const name = `الملف التعريفي لشركة بزل إكس ميديا ${tag}.pdf`;
+      try {
+        return await sendLarge(req, res, path.join(store.uploadsDir, path.basename(src)), 'application/pdf', {
+          'Cache-Control': 'no-cache',
+          'Content-Disposition': `attachment; filename="PuzzleX-Media-Company-Profile-${tag}.pdf"; filename*=UTF-8''${encodeURIComponent(name)}`,
+        });
+      } catch (err) {
+        if (err.code === 'ENOENT') return await notFound(req, res, p);
+        throw err;
+      }
+    }
+
     // watermarked videos and PDFs, and sound, from the admin panel (lib/media.js)
     const large = p.match(/^\/uploads\/([a-f0-9]{24}\.(mp4|pdf|m4a))$/);
     if (large) {

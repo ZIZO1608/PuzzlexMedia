@@ -675,3 +675,22 @@ document.addEventListener('DOMContentLoaded', function initShater() {
   view.addEventListener('click', (ev) => { if (ev.target === view || ev.target.closest('.fbr-close')) view.close(); });
   view.addEventListener('close', () => box.classList.remove('is-paused'));
 })();
+
+/* ---------- The company profile: a click on its Arabic or English link opens it AND downloads it ----------
+   The link itself opens the PDF in a new tab as before; alongside it the file is fetched from
+   /company-profile/<lang>.pdf, which the server sends as «الملف التعريفي لشركة بزل إكس ميديا AR.pdf» (or EN). */
+(function initProfileDownload() {
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a.profile-link[data-profile], a[data-profile-open]');
+    if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const lang = a.dataset.profile || a.dataset.profileOpen;
+    if (lang !== 'ar' && lang !== 'en') return;
+    const dl = document.createElement('a');
+    dl.href = `/company-profile/${lang}.pdf`;
+    dl.download = `الملف التعريفي لشركة بزل إكس ميديا ${lang.toUpperCase()}.pdf`;
+    dl.hidden = true;
+    document.body.append(dl);
+    dl.click();
+    dl.remove();
+  });
+})();
