@@ -16,10 +16,12 @@
     const nav = top.querySelector('.nav');
     if (!nav) return;
     nav.id ||= 'site-menu';
-    // the brand mark already goes home on a computer; the full-screen menu lists it with the other pages
-    const home = Object.assign(document.createElement('a'), { className: 'nav-home', href: './', textContent: T('الرئيسية', 'Home') });
-    if (top.classList.contains('topbar--home')) home.setAttribute('aria-current', 'page');
-    nav.prepend(home);
+    // «الرئيسية» is first in the tabs (in each page's HTML); a page without it gets one, for the phone menu too
+    if (!nav.querySelector('.nav-home')) {
+      const home = Object.assign(document.createElement('a'), { className: 'nav-home', href: './', textContent: T('الرئيسية', 'Home') });
+      if (top.classList.contains('topbar--home')) home.setAttribute('aria-current', 'page');
+      nav.prepend(home);
+    }
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'menu-toggle';

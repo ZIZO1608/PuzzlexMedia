@@ -29,7 +29,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/fonts/alexandria.css?v=1">
-  <link rel="stylesheet" href="styles.css?v=113">
+  <link rel="stylesheet" href="styles.css?v=114">
 </head>
 <body>
   <div class="loader" role="status" aria-live="polite" aria-label="جارٍ التحميل">
@@ -46,6 +46,7 @@
       <img class="brand-logo" src="assets/logo.png?v=3" alt="" width="133" height="35">
     </a>
     <nav class="nav" aria-label="القائمة">
+      <a class="nav-home" href="./" aria-current="page">الرئيسية</a>
       <a href="about.html">من نحن</a>
       <a href="services.html">خدماتنا</a>
       <a href="work.html">أعمالنا</a>
@@ -279,6 +280,27 @@
     </div>
   </section>
 
+  <!-- ===== Company profile ===== -->
+  <section class="profile-dl" aria-labelledby="profile-title">
+    <div class="profile-copy">
+      <p class="kicker">COMPANY PROFILE</p>
+      <h2 class="section-title" id="profile-title">الملف التعريفي</h2>
+      <p class="profile-text">كل ما تحتاج معرفته عن بزل إكس ميديا وخدماتها وأعمالها في ملف واحد، تتصفّحه في المتصفح أو تحمّله.</p>
+      <div class="profile-links">
+        <a class="profile-link" data-profile="ar" href="#" target="_blank" rel="noopener">بروفايل الشركة باللغة العربية <span aria-hidden="true">←</span></a>
+        <a class="profile-link" data-profile="en" href="#" target="_blank" rel="noopener">بروفايل الشركة باللغة الإنجليزية <span aria-hidden="true">←</span></a>
+      </div>
+    </div>
+    <div class="profile-mock" aria-hidden="true">
+      <div class="pm-book pm-back"></div>
+      <div class="pm-book pm-front">
+        <img class="pm-logo" src="assets/logo.png?v=3" alt="" width="160" height="42">
+        <span class="pm-title">الملف التعريفي</span>
+        <span class="pm-line"></span>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== Newsletter ===== -->
   <section class="newsletter" aria-labelledby="nl-title">
     <div class="nl-card">
@@ -360,7 +382,7 @@
   <script src="sections.js?v=63" defer></script>
   <script src="cursor.js?v=55" defer></script>
   <script src="music.js?v=4" defer></script>
-  <script src="pages.js?v=79" defer></script>
+  <script src="pages.js?v=80" defer></script>
   <script src="extras.js?v=28" defer></script>
 </body>
 </html>

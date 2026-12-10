@@ -98,7 +98,6 @@ html.lenis, html.lenis body { height: auto; }
 .nav { display: flex; gap: 28px; font-size: 14px; color: var(--muted); margin-left: auto; }
 [dir="rtl"] .nav { direction: rtl; }
 .nav a { transition: color .2s; white-space: nowrap; }
-.nav .nav-home { display: none; } /* only in the phone menu (pages.js) */
 /* just above the phone menu the bar is tight: closer links keep each one on one line */
 @media (max-width: 1000px) { .topbar { gap: 16px; } .nav { gap: 18px; } }
 @media (max-width: 820px) { .nav { gap: 12px; } }
