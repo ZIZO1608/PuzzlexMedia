@@ -277,34 +277,57 @@ function drawArt(ctx, W, H, mobile, cell = null) {
   }
 
   // ---- mobile / portrait ----
+  // A tall phone keeps the roomy layout (the logo, the X, then the text from 55% down). A short one (an older or
+  // smaller phone, or a browser with big bars) would push the text and the buttons below the screen: there the big
+  // logo goes (the top bar already shows it), the X moves up, and the X and the text shrink together until the
+  // buttons' row fits above the bottom edge.
   const cx = W / 2;
-  drawBrand(ctx, cx, H * 0.05, u * 8, 'center');
-
-  drawVisual(ctx, vx, vy, W * 0.3, u, 1.38, 0.6);
-
+  const CTA_H = 46; // the two buttons under the text: a row of DOM buttons, about this tall at their 13px minimum
   ctx.textAlign = 'center';
-  const hs = fitSize(ctx, head, 900, u * 12, 'Alexandria', W * 0.84);
-  let y = H * 0.555, bottom = 0;
-  head.forEach((line, i) => {
-    ctx.font = `900 ${hs}px Alexandria`;
-    if (i) y = Math.max(y, clearOf(ctx, line, bottom, hs * 0.08));
-    if (i === 1) accentLine(ctx, line, cx, y);
-    else { ctx.fillStyle = PAL.text; ctx.fillText(line, cx, y); }
-    bottom = inkBottom(ctx, line, y);
-    y += hs * 1.1;
-  });
-  ctx.font = `600 ${u * 4.2}px Alexandria`;
-  y = Math.max(y + u * 2.5, clearOf(ctx, lead, bottom, u * 3));
-  ctx.fillStyle = PAL.text;
-  ctx.fillText(lead, cx, y);
-  bottom = inkBottom(ctx, lead, y);
-  ctx.font = `300 ${u * 3.6}px Alexandria`;
-  const subLines = wrap(ctx, sub, W * 0.82);
-  y = Math.max(y + u * 6.4, clearOf(ctx, subLines[0], bottom, u * 1.8));
-  ctx.fillStyle = PAL.muted;
-  for (const l of subLines) { ctx.fillText(l, cx, y); y += u * 5.6; }
+  // the text from `y`, with every size scaled by k; draws it only when `paint` is set; gives where the buttons go
+  const text = (y, k, paint) => {
+    const uk = u * k;
+    const hs = fitSize(ctx, head, 900, uk * 12, 'Alexandria', W * 0.84);
+    let bottom = 0;
+    head.forEach((line, i) => {
+      ctx.font = `900 ${hs}px Alexandria`;
+      if (i) y = Math.max(y, clearOf(ctx, line, bottom, hs * 0.08));
+      if (paint) {
+        if (i === 1) accentLine(ctx, line, cx, y);
+        else { ctx.fillStyle = PAL.text; ctx.fillText(line, cx, y); }
+      }
+      bottom = inkBottom(ctx, line, y);
+      y += hs * 1.1;
+    });
+    ctx.font = `600 ${uk * 4.2}px Alexandria`;
+    y = Math.max(y + uk * 2.5, clearOf(ctx, lead, bottom, uk * 3));
+    if (paint) { ctx.fillStyle = PAL.text; ctx.fillText(lead, cx, y); }
+    bottom = inkBottom(ctx, lead, y);
+    ctx.font = `300 ${uk * 3.6}px Alexandria`;
+    const subLines = wrap(ctx, sub, W * 0.82);
+    y = Math.max(y + uk * 6.4, clearOf(ctx, subLines[0], bottom, uk * 1.8));
+    if (paint) ctx.fillStyle = PAL.muted;
+    for (const l of subLines) { if (paint) ctx.fillText(l, cx, y); y += uk * 5.6; }
+    return { y: y + uk * 3, size: uk * 3.6 };
+  };
+  const room = H - u * 3; // the buttons' row ends above this
 
-  return { key: { x: vx, y: vy }, icon: W * 0.3, cta: { x: cx, y: y + u * 3, align: 'center', size: u * 3.6 }, chips: [] };
+  let k = 1, my = vy, headY = H * 0.555, brand = true;
+  if (text(headY, 1, false).y + CTA_H > room) {
+    brand = false;
+    for (k = 1; k > 0.55; k -= 0.03) {
+      const r = W * 0.3 * k * 0.95; // the X's outer ring
+      my = u * 3 + r;
+      headY = my + r + u * 3 * k;
+      if (text(headY, k, false).y + CTA_H <= room) break;
+    }
+  }
+  if (brand) drawBrand(ctx, cx, H * 0.05, u * 8, 'center');
+  drawVisual(ctx, vx, my, W * 0.3 * k, u, 1.38, 0.6);
+  ctx.textAlign = 'center';
+  const cta = text(headY, k, true);
+
+  return { key: { x: vx, y: my }, icon: W * 0.3 * k, cta: { x: cx, y: cta.y, align: 'center', size: cta.size }, chips: [] };
 }
 
 /* ---------- build ---------- */
