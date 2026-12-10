@@ -2445,3 +2445,22 @@ img.tmc-face.logo { object-fit: contain; padding: 6px; background: #fff; }
 /* Shater, no questions left: the send arrow is WhatsApp green and opens the chat with the team */
 .sh-send.is-wa, .sh-form .sh-send.is-wa { background: #25D366; color: #fff; opacity: 1; cursor: pointer; box-shadow: 0 6px 16px -6px rgba(37, 211, 102, .8); }
 .sh-send.is-wa:hover { transform: scale(1.06); background: #1ebe5b; }
+
+/* ---------- «الملف التعريفي» download buttons: header, footer, services (lib/company.js fills them, or drops them) ---------- */
+.top-profile svg, .footer-profile-dl svg, .svc-profile svg {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.top-profile, .footer-profile-dl, .svc-profile { display: inline-flex; align-items: center; gap: 8px; }
+.top-profile { border-color: rgba(var(--fg-rgb), .22); }
+.top-profile span { font: inherit; color: inherit; letter-spacing: inherit; }
+/* a laptop's bar has little room: the icon alone (its name stays for screen readers and in the tooltip) */
+@media (max-width: 1240px) {
+  .topbar:not(.menu-open) .top-profile { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+  .topbar:not(.menu-open) .top-profile span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.footer-brand .footer-profile-dl { margin-top: 10px; }
+/* the phone menu: the profile button gets a row of its own above the language, sound and contact row */
+@media (max-width: 760px) {
+  .topbar.menu-open .top-actions { flex-wrap: wrap; }
+  .topbar.menu-open .top-actions .top-profile { flex: 1 1 100%; order: -1; min-height: 48px; font-size: 15px; }
+}

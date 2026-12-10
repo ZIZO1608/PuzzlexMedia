@@ -29,7 +29,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/fonts/alexandria.css?v=1">
-  <link rel="stylesheet" href="styles.css?v=114">
+  <link rel="stylesheet" href="styles.css?v=117">
 </head>
 <body>
   <div class="loader" role="status" aria-live="polite" aria-label="جارٍ التحميل">
@@ -58,6 +58,7 @@
       <button class="sound music-toggle" type="button" aria-pressed="false" aria-label="الموسيقى">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M3.5 9.5h3.3L11.5 5.5v13l-4.7-4H3.5z"/><path class="wave" d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a8 8 0 0 1 0 10.8"/><path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
       </button>
+      <a class="btn btn-small btn-ghost top-profile" data-profile-get href="#" title="تنزيل الملف التعريفي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg><span>الملف التعريفي</span></a>
       <a class="btn btn-small" href="contact.html">تواصل معنا</a>
     </div>
   </header>
@@ -268,18 +269,6 @@
     </div>
   </section>
 
-  <!-- ===== Latest articles: the newest three from the admin panel (blog.html has them all); left out while there are none ===== -->
-  <section class="blog-home" aria-labelledby="blog-home-title">
-    <div class="bh-stage">
-      <header class="bh-head">
-        <h2 class="section-title" id="blog-home-title">من المدونة</h2>
-        <p class="bh-sub">أفكار عملية في الهوية والمحتوى والتسويق ولينكدإن، من فريق PuzzleX.</p>
-      </header>
-      <div class="blog-grid" data-latest-articles></div>
-      <a class="btn btn-ghost bh-all" href="blog.html">كل المقالات</a>
-    </div>
-  </section>
-
   <!-- ===== Company profile ===== -->
   <section class="profile-dl" aria-labelledby="profile-title">
     <div class="profile-copy">
@@ -298,6 +287,18 @@
         <span class="pm-title">الملف التعريفي</span>
         <span class="pm-line"></span>
       </div>
+    </div>
+  </section>
+
+  <!-- ===== Latest articles: the newest three from the admin panel (blog.html has them all); left out while there are none ===== -->
+  <section class="blog-home" aria-labelledby="blog-home-title">
+    <div class="bh-stage">
+      <header class="bh-head">
+        <h2 class="section-title" id="blog-home-title">من المدونة</h2>
+        <p class="bh-sub">أفكار عملية في الهوية والمحتوى والتسويق ولينكدإن، من فريق PuzzleX.</p>
+      </header>
+      <div class="blog-grid" data-latest-articles></div>
+      <a class="btn btn-ghost bh-all" href="blog.html">كل المقالات</a>
     </div>
   </section>
 
@@ -326,6 +327,7 @@
         <p class="footer-slogan">كل قطعة لها مكان.</p>
         <p>قسمك الإبداعي الجاهز — وكالة تسويق وإبداع.</p>
         <a class="btn btn-primary footer-cta" href="contact.html">ابدأ مشروعك</a>
+        <a class="btn btn-ghost footer-profile-dl" data-profile-get href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>تنزيل الملف التعريفي</a>
       </div>
       <nav class="footer-col footer-links" aria-label="روابط الموقع">
         <h3>الموقع</h3>
