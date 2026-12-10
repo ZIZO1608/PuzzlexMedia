@@ -1340,7 +1340,7 @@ const DIAL_FLAGS = { 963: 'sy', 971: 'ae', 966: 'sa', 974: 'qa', 965: 'kw', 973:
 
 function initDialPicker(select) {
   const flag = (code) => (DIAL_FLAGS[code]
-    ? `<img class="dial-flag" src="${ROOT}assets/flags/${DIAL_FLAGS[code]}.svg" alt="" width="24" height="18" loading="lazy">`
+    ? `<img class="dial-flag" src="${ROOT}assets/flags/${DIAL_FLAGS[code]}.svg?v=2" alt="" width="24" height="18" loading="lazy">`
     : '<span class="dial-flag dial-flag--any" aria-hidden="true">+</span>');
   const options = [...select.options].map((o) => ({ value: o.value, label: o.textContent.replace(/‎/g, '').replace(/^\+\d+\s*/, '').trim() }));
   const wrap = select.parentElement;
