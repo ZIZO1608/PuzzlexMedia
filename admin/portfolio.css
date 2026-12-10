@@ -141,3 +141,18 @@ dialog.pe-dialog.wide { width: min(1000px, calc(100% - 24px)); }
   .pe-credit { grid-template-columns: minmax(0, 1fr); }
 }
 .pe-dialog input[type="date"] { background: var(--ink); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 14px; }
+
+/* files that may still carry the old watermark: flagged until their original is uploaded in their place */
+.pe-stale {
+  position: absolute; top: 8px; inset-inline-start: 8px; z-index: 5; display: flex; align-items: center; gap: 10px;
+  padding: 6px 6px 6px 12px; border-radius: 12px; background: #ff9f1c; color: #1b1300; font-size: 13px; font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+[dir="rtl"] .pe-stale { padding: 6px 12px 6px 6px; }
+.pe-stale .btn { min-height: 30px; border-color: #1b1300; color: #1b1300; background: rgba(255, 255, 255, .35); }
+.pe-stale .btn:hover { background: #1b1300; color: #ff9f1c; }
+.pe-block.is-stale::after { box-shadow: inset 0 0 0 3px #ff9f1c; }
+.pe-stale-note { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 159, 28, .14); border: 1px solid rgba(255, 159, 28, .5); color: #ffc36b; font-size: 13.5px; }
+.pe-thumb.is-stale { border-color: #ff9f1c; }
+.pe-stale-btn { display: block; width: 100%; padding: 6px 8px; border: 0; background: #ff9f1c; color: #1b1300; font-size: 12px; font-weight: 700; cursor: pointer; }
+.proj-stale { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #ffb547; }

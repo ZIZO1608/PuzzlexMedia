@@ -499,6 +499,7 @@ async function viewProjects(view, arg) {
   await loadProjects();
   projectsPending();
   if (arg) return projectEditor(view, arg);
+  await loadStale(); // admin/portfolio.js: files that may still carry the old watermark
   const { data } = proj;
   const move = (i, d) => { const a = data.projects; [a[i], a[i + d]] = [a[i + d], a[i]]; render(); };
 
@@ -519,7 +520,8 @@ async function viewProjects(view, arg) {
       p.cover ? h('div', { class: 'thumb' }, h('img', { src: asset(p.cover), alt: '' })) : h('div', { class: 'thumb logo' }, h('img', { src: asset(p.logo), alt: '' })),
       h('div', null,
         h('div', { class: 't', dir: 'auto' }, p.title.ar || '(بدون عنوان)'),
-        h('div', { class: 'c', dir: 'auto' }, p.client.ar, ' · ', sectorName(p.sector), p.year ? ` · ${p.year}` : '', (p.blocks || []).length ? ` · ${p.blocks.length} عنصراً` : ' · بلا محتوى بعد')),
+        h('div', { class: 'c', dir: 'auto' }, p.client.ar, ' · ', sectorName(p.sector), p.year ? ` · ${p.year}` : '', (p.blocks || []).length ? ` · ${p.blocks.length} عنصراً` : ' · بلا محتوى بعد'),
+        staleCount(p) ? h('div', { class: 'proj-stale' }, `⚠ ${staleCount(p)} من ملفاته فيها العلامة المائية القديمة — افتحه واستبدلها بالأصل`) : null),
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'تقديم', 'aria-label': 'تقديم', disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
         h('button', { type: 'button', class: 'btn btn-icon btn-small', title: 'تأخير', 'aria-label': 'تأخير', disabled: i === data.projects.length - 1, onclick: () => move(i, 1) }, '↓'),

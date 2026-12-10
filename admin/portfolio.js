@@ -142,6 +142,12 @@ const peFrame = (b) => {
     h('iframe', { src: e.src, loading: 'lazy', allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin', title: peName(b.type) }));
 };
 
+/* ---------- files that may still carry the old watermark (uploaded before it was dropped, Dec 2026) ---------- */
+let peStale = new Set();
+const loadStale = () => api('GET', '/stamped').then((r) => { peStale = new Set(r.stale); return peStale; }).catch(() => peStale);
+const blockFiles = (b) => [b.src, b.poster, ...(b.items || []).flatMap((it) => [it.src, it.poster])].filter(Boolean);
+const staleCount = (p) => (p.blocks || []).flatMap(blockFiles).filter((f) => peStale.has(f)).length;
+
 /* ---------- the editor ---------- */
 function projectEditor(view, id) {
   const p = proj.data.projects.find((x) => x.id === id);
@@ -155,6 +161,8 @@ function projectEditor(view, id) {
   if (!p.assets) p.assets = [];
 
   const ed = { lang: 'ar' };
+  const stale = (src) => Boolean(src) && peStale.has(src);
+  const staleIn = (b) => blockFiles(b).some(stale);
   const pending = []; // placeholders of files still going up: [{ at, el }]
   const changed = () => refreshBar();
   const blocks = () => p.blocks;
@@ -212,6 +220,7 @@ function projectEditor(view, id) {
     const urlIn = h('input', { dir: 'ltr', placeholder: 'https://…', value: (current && current.url) || '' });
     let dlg;
     const done = (patch) => {
+      if (current && stale(current.poster)) delete current.poster;
       if (current) Object.assign(current, patch), changed(), draw();
       else insert(at, { type: kind, ...patch });
       dlg.close();
@@ -404,7 +413,18 @@ function projectEditor(view, id) {
     // the photos of a grid or a photo set: order, remove, add more
     const photos = () => {
       const wrap = h('div', { class: 'pe-thumbs' });
-      const paint3 = () => wrap.replaceChildren(...b.items.map((it, k) => h('div', { class: 'pe-thumb' }, pePhoto(it, ''),
+      const swap = (it) => pickFiles(false, async ([f]) => {
+        try {
+          status.textContent = 'جارٍ رفع الأصل…';
+          const r = await uploadPhoto(f, (t) => { status.textContent = t; });
+          ['loop', 'poster', 'w', 'h'].forEach((key) => delete it[key]);
+          Object.assign(it, r);
+          status.textContent = 'تم الاستبدال — اضغط «حفظ التغييرات» في الأسفل.';
+          redraw(); paint3();
+        } catch (err) { status.textContent = ''; toast(err.message, 'err'); }
+      }, PHOTO_ACCEPT);
+      const paint3 = () => wrap.replaceChildren(...b.items.map((it, k) => h('div', { class: `pe-thumb${stale(it.src) || stale(it.poster) ? ' is-stale' : ''}` }, pePhoto(it, ''),
+        stale(it.src) || stale(it.poster) ? h('button', { type: 'button', class: 'pe-stale-btn', onclick: () => swap(it) }, 'علامة مائية قديمة — استبدال بالأصلي') : null,
         h('div', { class: 'acts' },
           h('button', { type: 'button', class: 'btn btn-icon btn-small', 'aria-label': 'تقديم', disabled: k === 0, onclick: () => { [b.items[k - 1], b.items[k]] = [b.items[k], b.items[k - 1]]; redraw(); paint3(); } }, '→'),
           h('button', { type: 'button', class: 'btn btn-icon btn-small btn-danger', 'aria-label': 'حذف', onclick: () => { b.items.splice(k, 1); if (!b.items.length) { p.blocks.splice(p.blocks.indexOf(b), 1); dlg.close(); } redraw(); paint3(); } }, '✕'),
@@ -465,6 +485,30 @@ function projectEditor(view, id) {
     dlg = peDialog(peName(b.type), kids, { wide: b.type === 'grid' || b.type === 'lightroom' });
   }
 
+  // a flagged file: its original goes up in its place (a new file, so the flag goes)
+  function fixStale(b, i) {
+    if (b.items) return editBlock(b);
+    if (b.type === 'video') return stale(b.src) ? sourceDialog(i, 'video', b) : editBlock(b);
+    if (b.type === 'model') return editBlock(b);
+    const pdf = b.type === 'pdf';
+    pickFiles(false, async ([f]) => {
+      const ph = placeholder(i, f.name);
+      try {
+        if (pdf) {
+          const r = await uploadMedia(f, ph.show);
+          if (!/\.pdf$/.test(r.src)) throw new Error('اختر ملف PDF');
+          b.src = r.src;
+        } else {
+          const r = await uploadPhoto(f, ph.show);
+          ['loop', 'poster', 'w', 'h'].forEach((key) => delete b[key]);
+          Object.assign(b, r);
+        }
+        ph.done(); changed(); draw();
+        toast('تم الاستبدال — اضغط «حفظ التغييرات» في الأسفل');
+      } catch (err) { ph.done(); toast(err.message, 'err'); }
+    }, pdf ? 'application/pdf' : PHOTO_ACCEPT);
+  }
+
   /* --- drawing the canvas --- */
   const tool = (icon, label, fn, disabled) => h('button', { type: 'button', title: label, 'aria-label': label, disabled: disabled || null, onclick: fn }, peIcon(icon));
   // the + sits on a block's edge (not between blocks, which would add the canvas's spacing to the preview)
@@ -479,8 +523,10 @@ function projectEditor(view, id) {
     p.blocks.forEach((b, i) => {
       pending.filter((x) => x.at === i).forEach((x) => items.push(x.el));
       const move = (d) => { const a = p.blocks; [a[i], a[i + d]] = [a[i + d], a[i]]; changed(); draw(); };
-      items.push(h('div', { class: `pe-block pe-b-${b.type}` },
+      items.push(h('div', { class: `pe-block pe-b-${b.type}${staleIn(b) ? ' is-stale' : ''}` },
         insertLine(i),
+        staleIn(b) ? h('div', { class: 'pe-stale' }, h('span', null, 'فيه العلامة المائية القديمة'),
+          h('button', { type: 'button', class: 'btn btn-small', onclick: () => fixStale(b, i) }, b.items ? 'استبدال الصور المعلَّمة' : 'استبدال بالأصلي')) : null,
         i === p.blocks.length - 1 ? insertLine(i + 1, true) : null,
         h('div', { class: 'pe-tools' },
           h('span', { class: 'pe-tools-name' }, peName(b.type)),
@@ -500,6 +546,9 @@ function projectEditor(view, id) {
     }
     canvas.replaceChildren(...items);
     counter.textContent = `${p.blocks.length} عنصراً`;
+    const n = p.blocks.flatMap(blockFiles).filter(stale).length;
+    staleNote.hidden = !n;
+    staleNote.textContent = n ? `⚠ ${n === 1 ? 'ملف واحد فيه' : `${n} ملفات فيها`} العلامة المائية القديمة: ارفع الأصل مكانه من زر «استبدال بالأصلي» على العنصر.` : '';
     assetsCount.textContent = p.assets.length ? String(p.assets.length) : '';
   }
 
@@ -692,6 +741,7 @@ function projectEditor(view, id) {
     location.hash = '#/projects';
   };
   const counter = h('span', { class: 'hint' });
+  const staleNote = h('p', { class: 'pe-stale-note', role: 'status', hidden: true });
   const assetsCount = h('b', { class: 'pe-badge' });
   const langBtn = (lang, label) => h('button', { type: 'button', 'aria-pressed': String(ed.lang === lang), onclick: (e) => {
     ed.lang = lang;
@@ -714,6 +764,7 @@ function projectEditor(view, id) {
         h('div', { class: 'pe-lang', role: 'group', 'aria-label': 'لغة النصوص في المعاينة' }, langBtn('ar', 'العربية'), langBtn('en', 'English')),
         counter,
         h('span', { class: 'hint' }, 'عرض المحتوى على الموقع حتى 1400 بكسل، كما في بيهانس')),
+      staleNote,
       h('div', { class: 'pe-stage' }, canvas)),
     h('aside', { class: 'pe-side' },
       h('div', { class: 'pe-side-part' }, h('h2', null, 'إضافة محتوى'),
@@ -723,4 +774,5 @@ function projectEditor(view, id) {
       h('div', { class: 'pe-side-part' }, sideBtn('attach', 'إرفاق ملفات', assetsDialog, assetsCount)),
       h('p', { class: 'hint pe-side-note' }, 'كل التعديلات تُحفظ بزر «حفظ التغييرات» في الأسفل، ثم تظهر على الموقع فوراً.'))));
   draw();
+  loadStale().then(() => { if (canvas.isConnected) draw(); });
 }
