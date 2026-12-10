@@ -3,7 +3,7 @@
    video, audio, embed, a Lightroom-style photo set, prototype, 3D), the project's styles and settings, and files to
    attach. Each block has its tools on hover (move, edit, duplicate, delete) and a + between blocks inserts there.
    Text is written in place with its own toolbar, in Arabic or English (the switch above the page).
-   Images go up at Behance's width, 1400px, with the PuzzleX mark drawn in. The server checks and tidies every block
+   Images go up at Behance's width, 1400px, with no watermark. The server checks and tidies every block
    (lib/blocks.js) and draws the public page from them. Uses the helpers in admin.js (h, api, toast, ask, upload…). */
 'use strict';
 
@@ -40,24 +40,20 @@ const PE_TYPES = [
 const peName = (t) => (PE_TYPES.find((x) => x[0] === t) || [t, t === 'pdf' ? 'ملف PDF' : t])[1];
 
 /* ---------- uploads ---------- */
-// a photo at Behance's width (never wider than 1400px; a tall one keeps its full height), the PuzzleX mark drawn in
-async function stampWide(file) {
+// a photo at Behance's width: never wider than 1400px (a tall one keeps its full height), turned into WebP; no watermark
+async function resizeWide(file) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error(`«${file.name}»: الصور بصيغة JPG أو PNG أو WebP أو GIF فقط`);
   let blob = null, w = 0, hh = 0;
   try {
-    const [bmp, mark] = await Promise.all([createImageBitmap(file), watermarkImage()]);
+    const bmp = await createImageBitmap(file);
     const scale = Math.min(1, PE_WIDTH / bmp.width, 16000 / bmp.height);
     const cv = h('canvas');
     cv.width = w = Math.round(bmp.width * scale);
     cv.height = hh = Math.round(bmp.height * scale);
-    const g = cv.getContext('2d');
-    g.drawImage(bmp, 0, 0, cv.width, cv.height);
-    const short = Math.min(cv.width, cv.height);
-    const mw = Math.max(cv.width * 0.2, short * 0.28), mh = mw * (mark.height / mark.width), margin = short * 0.03;
-    g.drawImage(mark, cv.width - mw - margin, cv.height - mh - margin, mw, mh);
-    blob = await new Promise((r) => cv.toBlob(r, 'image/webp', 0.88));
-  } catch { /* reported below: a project image is never sent without the mark */ }
-  if (!blob) throw new Error(`تعذّرت إضافة العلامة المائية إلى «${file.name}»`);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    blob = await new Promise((r) => cv.toBlob(r, 'image/webp', 0.9));
+  } catch { /* reported below */ }
+  if (!blob) throw new Error(`تعذّر تجهيز «${file.name}» — جرّب صيغة أخرى`);
   return { blob, w, h: hh };
 }
 // an image block's or a grid's photo: a GIF goes up as a short silent loop (the server turns it into an MP4)
@@ -68,7 +64,7 @@ async function uploadPhoto(file, show = () => {}) {
     const r = await uploadMedia(file, show);
     return { src: r.src, loop: true, ...size };
   }
-  const { blob, w, h: hh } = await stampWide(file);
+  const { blob, w, h: hh } = await resizeWide(file);
   if (blob.size > 8 * 1024 * 1024) throw new Error(`«${file.name}» أكبر من 8 ميغابايت بعد التحويل`);
   const { src } = await api('POST', '/upload', blob, blob.type);
   return { src, w, h: hh };
@@ -210,7 +206,7 @@ function projectEditor(view, id) {
   const sourceDialog = (at, kind, current) => {
     const name = { video: 'فيديو', audio: 'صوت', model: 'مجسم ثلاثي الأبعاد' }[kind];
     const accept = { video: 'video/mp4,video/quicktime,video/webm,image/gif', audio: [...MEDIA_TYPES.filter((t) => t.startsWith('audio/')), '.opus', '.m4a', '.oga', '.mp3'].join(','), model: '.glb,model/gltf-binary' }[kind];
-    const fileHint = { video: 'MP4 أو MOV أو WebM أو GIF، حتى 500 ميغابايت. تُضاف العلامة المائية تلقائياً.', audio: 'MP3 أو M4A أو OGG أو WAV، حتى 50 ميغابايت.', model: 'ملف GLB (glTF ثنائي) حتى 100 ميغابايت. صدّره من Blender أو Cinema 4D أو Substance أو غيرها بصيغة GLB.' }[kind];
+    const fileHint = { video: 'MP4 أو MOV أو WebM أو GIF، حتى 500 ميغابايت.', audio: 'MP3 أو M4A أو OGG أو WAV، حتى 50 ميغابايت.', model: 'ملف GLB (glTF ثنائي) حتى 100 ميغابايت. صدّره من Blender أو Cinema 4D أو Substance أو غيرها بصيغة GLB.' }[kind];
     const linkHint = { video: 'رابط من YouTube أو Vimeo أو Loom أو TikTok', audio: 'رابط من SoundCloud أو Spotify', model: 'رابط نموذج من Sketchfab' }[kind];
     const status = h('p', { class: 'hint', role: 'status' });
     const urlIn = h('input', { dir: 'ltr', placeholder: 'https://…', value: (current && current.url) || '' });
@@ -443,7 +439,7 @@ function projectEditor(view, id) {
       if (b.src) {
         kids.push(h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !!b.loop, onchange: (e) => { if (e.target.checked) b.loop = true; else delete b.loop; redraw(); } }), 'تشغيل تلقائي صامت ومتكرر (مثل GIF)'));
         kids.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn btn-small', onclick: () => pickFiles(false, async ([f]) => {
-          try { status.textContent = 'جارٍ الرفع…'; b.poster = await upload(f, 1600, true); status.textContent = ''; redraw(); } catch (err) { status.textContent = ''; toast(err.message, 'err'); }
+          try { status.textContent = 'جارٍ الرفع…'; b.poster = await upload(f, 1600); status.textContent = ''; redraw(); } catch (err) { status.textContent = ''; toast(err.message, 'err'); }
         }) }, b.poster ? 'استبدال صورة الغلاف' : 'إضافة صورة غلاف'), b.poster ? h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: () => { delete b.poster; redraw(); } }, 'إزالة الغلاف') : null));
         kids.push(h('h3', null, 'تعليق صوتي'), voice());
       }

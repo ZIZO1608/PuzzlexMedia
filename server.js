@@ -590,7 +590,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // watermarked videos and PDFs, and sound, from the admin panel (lib/media.js)
+    // videos, PDFs and sound from the admin panel (lib/media.js)
     const large = p.match(/^\/uploads\/([a-f0-9]{24}\.(mp4|pdf|m4a))$/);
     if (large) {
       const cached = { 'Cache-Control': 'public, max-age=31536000, immutable' };

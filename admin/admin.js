@@ -78,29 +78,8 @@ async function prepareImage(file, maxSide) {
   } catch { /* the browser can't convert it: send the original */ }
   return file;
 }
-// a gallery image gets the PuzzleX mark drawn in. Proportions as in lib/media.js markSize, which stamps videos and PDFs.
-let watermark = null;
-const watermarkImage = () => (watermark ||= fetch('/assets/watermark.png').then((r) => r.blob()).then(createImageBitmap).catch((err) => { watermark = null; throw err; }));
-async function stampImage(file, maxSide) {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error(`«${file.name}»: الصور بصيغة JPG أو PNG أو WebP فقط`);
-  try {
-    const [bmp, mark] = await Promise.all([createImageBitmap(file), watermarkImage()]);
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const cv = h('canvas');
-    cv.width = Math.round(bmp.width * scale);
-    cv.height = Math.round(bmp.height * scale);
-    const g = cv.getContext('2d');
-    g.drawImage(bmp, 0, 0, cv.width, cv.height);
-    const short = Math.min(cv.width, cv.height);
-    const w = Math.max(cv.width * 0.2, short * 0.28), hgt = w * (mark.height / mark.width), margin = short * 0.03;
-    g.drawImage(mark, cv.width - w - margin, cv.height - hgt - margin, w, hgt);
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/webp', 0.86));
-    if (blob) return blob;
-  } catch { /* reported below: a gallery image is never sent without the mark */ }
-  throw new Error(`تعذّرت إضافة العلامة المائية إلى «${file.name}»`);
-}
-async function upload(file, maxSide, stamped) {
-  const blob = await (stamped ? stampImage : prepareImage)(file, maxSide);
+async function upload(file, maxSide) {
+  const blob = await prepareImage(file, maxSide);
   if (blob.size > 8 * 1024 * 1024) throw new Error(`«${file.name}» أكبر من 8 ميغابايت`);
   const { src } = await api('POST', '/upload', blob, blob.type);
   return src;
