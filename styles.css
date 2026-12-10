@@ -90,7 +90,7 @@ html.lenis, html.lenis body { height: auto; }
   transition: opacity .35s ease;
 }
 .topbar--home.is-scrolled::before { opacity: 0; }
-/* the official logo (assets/logo.svg): icon and PUZZELX wordmark in one file */
+/* the client's logo (assets/logo.png): icon and PUZZLEX wordmark in one file */
 .brand-logo { display: block; width: auto; height: 34px; }
 /* the same header in both languages: the logo on the left; the links, then language, music and contact, on the right.
    The bar itself always runs left to right, and the links keep their page's reading order inside it. */

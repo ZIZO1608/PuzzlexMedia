@@ -156,12 +156,13 @@ function drawVisual(ctx, cx, cy, size, u, vfScale = 1.25, vfAspect = 0.8) {
   ctx.restore();
 }
 
-// The official logo (assets/logo.svg: icon + PUZZELX wordmark), `h` tall at the icon, ending at `x` (or centred on it)
+// The client's logo (assets/logo.png: icon + PUZZLEX wordmark, from source-files/client/new-2026-12), `h` tall at the icon,
+// ending at `x` (or centred on it)
 function drawBrand(ctx, x, y, h, align) {
   const img = images.logo;
   if (!img) return;
-  // the file's frame is a little taller than the icon tile (252 vs 244.6 units)
-  const H = h * (252 / 244.6), W = H * (960 / 252);
+  // the file is cropped to the icon tile's height
+  const H = h, W = H * (img.naturalWidth / img.naturalHeight);
   const left = align === 'center' ? x - W / 2 : x - W;
   ctx.drawImage(img, left, y - (H - h) / 2, W, H);
 }
@@ -1022,7 +1023,7 @@ function playClick() {
     document.fonts.load('400 20px "Agera Gothic"', 'MEDIA'),
     document.fonts.load('700 20px "Agera Gothic"', 'WWW'),
   ]).catch(() => {});
-  images = { icon: await loadImage(ROOT + 'assets/icon.svg'), logo: await loadImage(ROOT + 'assets/logo.svg?v=1').catch(() => null) };
+  images = { icon: await loadImage(ROOT + 'assets/icon.svg'), logo: await loadImage(ROOT + 'assets/logo.png?v=2').catch(() => null) };
   build();
   ScrollTrigger.refresh();
 
