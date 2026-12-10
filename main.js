@@ -1023,7 +1023,7 @@ function playClick() {
     document.fonts.load('400 20px "Agera Gothic"', 'MEDIA'),
     document.fonts.load('700 20px "Agera Gothic"', 'WWW'),
   ]).catch(() => {});
-  images = { icon: await loadImage(ROOT + 'assets/icon.svg'), logo: await loadImage(ROOT + 'assets/logo.png?v=2').catch(() => null) };
+  images = { icon: await loadImage(ROOT + 'assets/icon.svg'), logo: await loadImage(ROOT + 'assets/logo.png?v=3').catch(() => null) };
   build();
   ScrollTrigger.refresh();
 
